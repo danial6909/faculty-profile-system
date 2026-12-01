@@ -156,6 +156,8 @@ function localizeBase(base, locale, { tFaculty, tGroup, tRank, tRoom, tBadge }) 
     interests: base.interests,
     articlesCount: fmt(base.articlesCount),
     citationsCount: fmt(base.citationsCount),
+       articlesValue: base.articlesCount,      // ← جدید
+    citationsValue: base.citationsCount,
     room: `${tRoom(base.room.type)} ${fmt(base.room.number)}`,
     badge: base.badgeKey ? { text: tBadge(base.badgeKey), tone: base.badgeTone } : null,
   };

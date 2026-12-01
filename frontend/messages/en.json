@@ -208,7 +208,8 @@
   },
   "EducationTab": {
     "educationTitle": "Education & Academic Degrees",
-    "executiveTitle": "Administrative & Executive Roles"
+    "executiveTitle": "Administrative & Executive Roles",
+    "present": "Present"
   },
   "TeachingTab": {
     "title": "Teaching History (Past Terms)"
