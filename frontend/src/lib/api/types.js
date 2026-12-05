@@ -55,4 +55,36 @@
  * @property {{ value: boolean, text: string|null }} acceptingStudents
  */
 
+/**
+ * @typedef {Object} Me   // قرارداد v0.3، GET /me
+ * @property {string} id
+ * @property {string} displayName
+ * @property {string} email
+ * @property {string|null} professorId
+ * @property {{ id: string, name: string, scope: { type: string, id?: string, name?: string } }[]} roles
+ * @property {{ code: string, scope: { type: string, id?: string } }[]} permissions
+ */
+
+/**
+ * @typedef {Object} LanguagePolicy   // قرارداد v0.3، بخش ۵.۴
+ * @property {string[]} supportedLocales
+ * @property {string} defaultLocale
+ * @property {string[]} requiredForPublish
+ */
+
+
+/**
+ * @typedef {{ fa: string, en: string }} LocalizedText   // "" یعنی وارد نشده
+ *
+ * @typedef {Object} ProfileDocument   // قرارداد v0.3، بخش ۵.۱ و ۵.۲
+ * @property {number} schemaVersion
+ * @property {{ fullName: LocalizedText, positionTitle: LocalizedText, summary: LocalizedText,
+ *   interests: { fa: string[], en: string[] }, avatarMediaId: string|null }} identity
+ * @property {Object} contact
+ * @property {{ templateKey: string, primaryColor: string, secondaryColor: string, fontKey: string }} theme
+ * @property {{ value: boolean, text: LocalizedText }} acceptingStudents
+ * @property {{ key: string, order: number, title: LocalizedText, blocks: Object[] }[]} menus
+ * @property {Object[]} sidebar
+ */
+
 export {};

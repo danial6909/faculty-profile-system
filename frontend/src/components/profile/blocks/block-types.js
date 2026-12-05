@@ -2,11 +2,16 @@ import { useLocale, useTranslations } from "next-intl";
 import { Quote } from "lucide-react";
 import Badge from "../../ui/badge";
 import { formatNumber, formatYearRange } from "@/lib/format";
+import Editable from "../editing/editable";
 
-export function HeadingBlock({ data }) {
+export function HeadingBlock({ data, blockId }) {
   const Tag = data.level === 3 ? "h3" : "h2";
   const size = data.level === 3 ? "text-sm" : "text-base";
-  return <Tag className={`${size} border-s-4 border-brand ps-3 font-bold text-neutral-900`}>{data.text}</Tag>;
+  return (
+    <Tag className={`${size} border-s-4 border-brand ps-3 font-bold text-neutral-900`}>
+      <Editable value={data.text} target={{ block: blockId, path: ["text"] }} />
+    </Tag>
+  );
 }
 
 function Timeline({ items, renderTitle, renderMeta }) {

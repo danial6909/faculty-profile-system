@@ -189,3 +189,37 @@ body {
   background-size: 200% 200%;
   animation: search-glow 6s ease infinite;
 }
+
+
+
+
+/* متن قابل‌ویرایش در جای خودش (پنل) */
+.editable {
+  outline: 2px dashed transparent;
+  outline-offset: 3px;
+  border-radius: 6px;
+  cursor: text;
+  white-space: pre-wrap;
+  transition: outline-color 0.15s, background-color 0.15s;
+}
+.editable:hover {
+  outline-color: color-mix(in oklab, currentColor 40%, transparent);
+}
+.editable:focus {
+  outline: 2px solid currentColor;
+  background-color: color-mix(in oklab, currentColor 8%, transparent);
+}
+/* خالی = ترجمه‌نشده / وارد‌نشده: کادر نارنجی + متن راهنما */
+.editable:empty {
+  outline-color: rgb(245 158 11 / 0.85);
+  min-width: 8rem;
+  display: inline-block;
+}
+.editable:empty::before {
+  content: attr(data-placeholder);
+  opacity: 0.6;
+  pointer-events: none;
+}
+div.editable:empty {
+  display: block;
+}

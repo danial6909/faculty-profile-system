@@ -7,26 +7,30 @@ import {
   PublicationListBlock,
   GalleryBlock,
 } from "./block-types";
+import BlockFrame from "../editing/block-frame";
 
-// نوع بلوک (طبق قرارداد) → کامپوننت. بلوک‌های دیگر (image, link, button, ...) بعداً اضافه می‌شوند.
+const SOON_NOTE = "ویرایش این بلوک به‌زودی اضافه می‌شود.";
+
+// نوع بلوک (طبق قرارداد) → کامپوننت. editable=false: هنوز ویرایش درجا ندارد
 const BLOCKS = {
-  heading: HeadingBlock,
-  rich_text: RichTextBlock,
-  education_list: EducationListBlock,
-  executive_roles_list: ExecutiveRolesBlock,
-  teaching_list: TeachingListBlock,
-  publication_list: PublicationListBlock,
-  gallery: GalleryBlock,
+  heading: { component: HeadingBlock, editable: true },
+  rich_text: { component: RichTextBlock, editable: true },
+  publication_list: { component: PublicationListBlock, editable: true, note: "مقالات از بخش «مقالات و انتشارات» مدیریت می‌شوند." },
+  education_list: { component: EducationListBlock, editable: false },
+  executive_roles_list: { component: ExecutiveRolesBlock, editable: false },
+  teaching_list: { component: TeachingListBlock, editable: false },
+  gallery: { component: GalleryBlock, editable: false },
 };
 
 export default function BlockRenderer({ block }) {
-  const Component = BLOCKS[block.type];
-  if (!Component) return null; // نوع ناشناخته: طبق قرارداد نادیده گرفته می‌شود، خطا نمی‌دهد
-  // data-block-id: برای «کلیک روی پیش‌نمایش و ویرایش همان بخش» در فاز پنل
+  const entry = BLOCKS[block.type];
+  if (!entry) return null; // نوع ناشناخته: طبق قرارداد نادیده گرفته می‌شود
+
+  const Component = entry.component;
   return (
-    <div data-block-id={block.id}>
-      <Component data={block.data} />
-    </div>
+    <BlockFrame blockId={block.id} note={entry.note ?? (entry.editable ? null : SOON_NOTE)}>
+      <Component data={block.data} blockId={block.id} />
+    </BlockFrame>
   );
 }
 

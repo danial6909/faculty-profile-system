@@ -1,9 +1,9 @@
-import { useLocale, useTranslations } from "next-intl";
+import { useLocale } from "next-intl";
 import { User, GraduationCap, BookMarked, Library, FileText } from "lucide-react";
 import ProfileHero from "./profile-hero";
 import ProfileSidebar from "./profile-sidebar";
 import ProfileTabs from "./profile-tabs";
-import EmptyTab from "./tabs/empty-tab";
+import BlockInserter from "./editing/block-inserter";
 import { BlockList } from "./blocks/block-renderer";
 import { formatNumber } from "@/lib/format";
 
@@ -16,7 +16,6 @@ const MENU_ICONS = {
 };
 
 export default function ProfileRenderer({ profile }) {
-  const tTabs = useTranslations("Tabs");
   const locale = useLocale();
 
   // هر منو یک تب؛ ترتیب با order
@@ -30,14 +29,13 @@ export default function ProfileRenderer({ profile }) {
         menu.key === "publications" && profile.stats.articlesCount != null
           ? formatNumber(profile.stats.articlesCount, locale)
           : undefined,
-      content:
-        menu.blocks.length > 0 ? (
-          <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-card">
-            <BlockList blocks={menu.blocks} />
-          </section>
-        ) : (
-          <EmptyTab message={tTabs("emptyMessage")} />
-        ),
+      content: (
+        <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-card">
+          <BlockList blocks={menu.blocks} />
+          {/* فقط در پنل دیده می‌شود */}
+          <BlockInserter scope={{ menu: menu.key }} />
+        </section>
+      ),
     }));
 
   return (

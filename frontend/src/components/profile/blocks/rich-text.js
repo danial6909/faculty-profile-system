@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-
+import EditableRichText from "../editing/editable-rich-text";
 // فقط http/https؛ جلوگیری از javascript: و مشابه
 const SAFE_URL = /^https?:\/\//i;
 
@@ -70,6 +70,10 @@ function renderNode(node, key) {
   }
 }
 
-export default function RichTextBlock({ data }) {
-  return <div className="flex flex-col gap-3">{renderChildren(data.doc)}</div>;
+export default function RichTextBlock({ data, blockId }) {
+  return (
+    <EditableRichText blockId={blockId} doc={data.doc}>
+      <div className="flex flex-col gap-3">{renderChildren(data.doc)}</div>
+    </EditableRichText>
+  );
 }

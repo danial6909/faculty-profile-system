@@ -4,6 +4,8 @@ import Badge from "../ui/badge";
 import ContactMessageForm from "./contact-message-form";
 import { BlockList } from "./blocks/block-renderer";
 import { localizeDigits, weekdayName } from "@/lib/format";
+import BlockInserter from "./editing/block-inserter";
+import EditOnly from "./editing/edit-only";
 
 export default function ProfileSidebar({ profile }) {
   const t = useTranslations("ProfileSidebar");
@@ -93,10 +95,17 @@ export default function ProfileSidebar({ profile }) {
         )}
       </section>
 
-      {sidebar.length > 0 && (
+         {sidebar.length > 0 ? (
         <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-card">
           <BlockList blocks={sidebar} />
+          <BlockInserter scope={{ sidebar: true }} />
         </section>
+      ) : (
+        <EditOnly>
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-card">
+            <BlockInserter scope={{ sidebar: true }} />
+          </section>
+        </EditOnly>
       )}
 
       {acceptingStudents.value && (
