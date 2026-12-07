@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useRouter, usePathname } from "@/i18n/navigation";
 import { AnimatePresence, animate, motion, useInView } from "framer-motion";
 import {
   Search,
@@ -24,9 +25,7 @@ import Typewriter from "./typewriter";
 // مسیر عکس دانشگاه داخل پوشه public (مثلاً public/images/university.jpg)
 const HERO_IMAGE = "/images/img2.jpg";
 
-const PAGE_SIZE = 6;
-
-const toNumber = (str) => Number(String(str).replace(/[^\d]/g, "")) || 0;
+// const PAGE_SIZE = 6;
 
 const EASE_OUT = [0.22, 1, 0.36, 1];
 
@@ -44,7 +43,14 @@ function parseStat(raw) {
   const persian = /[۰-۹٠-٩]/.test(original);
   const normalized = normalizeDigits(original);
   const match = normalized.match(/\d[\d,٬،]*/);
-  if (!match) return { prefix: "", number: 0, suffix: original, persian, hasNumber: false };
+  if (!match)
+    return {
+      prefix: "",
+      number: 0,
+      suffix: original,
+      persian,
+      hasNumber: false,
+    };
   const number = parseInt(match[0].replace(/\D/g, ""), 10) || 0;
   const idx = match.index ?? 0;
   return {
@@ -72,7 +78,9 @@ function AnimatedNumber({ value, start }) {
 
   if (!parsed.hasNumber) return <>{value}</>;
 
-  const formatted = new Intl.NumberFormat(parsed.persian ? "fa-IR" : "en-US").format(display);
+  const formatted = new Intl.NumberFormat(
+    parsed.persian ? "fa-IR" : "en-US",
+  ).format(display);
 
   return (
     <span className="tabular-nums">
@@ -87,7 +95,12 @@ function AnimatedNumber({ value, start }) {
    StatsBar
    ========================================================================== */
 
-const STAT_ICONS = { building: Building2, flask: FlaskConical, book: BookOpen, users: Users };
+const STAT_ICONS = {
+  building: Building2,
+  flask: FlaskConical,
+  book: BookOpen,
+  users: Users,
+};
 
 const statsContainer = {
   hidden: {},
@@ -162,7 +175,12 @@ function CustomSelect({ value, onChange, options, icon: Icon, ariaLabel }) {
   }, [open]);
 
   const openMenu = () => {
-    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setActive(
+      Math.max(
+        0,
+        options.findIndex((o) => o.value === value),
+      ),
+    );
     setOpen(true);
   };
 
@@ -207,12 +225,17 @@ function CustomSelect({ value, onChange, options, icon: Icon, ariaLabel }) {
         {Icon && (
           <Icon
             className={`size-3.5 transition-colors ${
-              open ? "text-primary-700" : "text-neutral-400 group-hover:text-primary-600"
+              open
+                ? "text-primary-700"
+                : "text-neutral-400 group-hover:text-primary-600"
             }`}
           />
         )}
         <span className="max-w-[10rem] truncate">{selected?.label}</span>
-        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
+        <motion.span
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: 0.25, ease: EASE_OUT }}
+        >
           <ChevronDown className="size-3.5 text-neutral-400" />
         </motion.span>
       </button>
@@ -239,11 +262,15 @@ function CustomSelect({ value, onChange, options, icon: Icon, ariaLabel }) {
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(opt.value)}
                   className={`flex cursor-pointer items-center justify-between gap-6 rounded-xl px-3 py-2 text-xs transition-colors ${
-                    isActive ? "bg-primary-50 text-primary-900" : "text-neutral-600"
+                    isActive
+                      ? "bg-primary-50 text-primary-900"
+                      : "text-neutral-600"
                   } ${isSelected ? "font-semibold text-primary-800" : ""}`}
                 >
                   <span className="whitespace-nowrap">{opt.label}</span>
-                  {isSelected && <Check className="size-3.5 shrink-0 text-primary-700" />}
+                  {isSelected && (
+                    <Check className="size-3.5 shrink-0 text-primary-700" />
+                  )}
                 </li>
               );
             })}
@@ -301,7 +328,10 @@ function Pagination({ current, total, onChange, prevLabel, nextLabel }) {
         <div className="mx-1 flex items-center gap-1">
           {items.map((n) =>
             typeof n === "string" ? (
-              <span key={n} className="grid size-9 place-items-center text-xs text-neutral-400">
+              <span
+                key={n}
+                className="grid size-9 place-items-center text-xs text-neutral-400"
+              >
                 …
               </span>
             ) : (
@@ -313,7 +343,9 @@ function Pagination({ current, total, onChange, prevLabel, nextLabel }) {
                 onClick={() => onChange(n)}
                 aria-current={n === current ? "page" : undefined}
                 className={`relative grid size-9 place-items-center rounded-full text-xs font-semibold transition-colors ${
-                  n === current ? "text-white" : "text-neutral-600 hover:bg-neutral-100"
+                  n === current
+                    ? "text-white"
+                    : "text-neutral-600 hover:bg-neutral-100"
                 }`}
               >
                 {n === current && (
@@ -325,7 +357,7 @@ function Pagination({ current, total, onChange, prevLabel, nextLabel }) {
                 )}
                 <span className="relative z-10 tabular-nums">{n}</span>
               </motion.button>
-            )
+            ),
           )}
         </div>
 
@@ -347,70 +379,63 @@ function Pagination({ current, total, onChange, prevLabel, nextLabel }) {
 /* ==========================================================================
    FacultyExplorer
    ========================================================================== */
-
-export default function FacultyExplorer({ professors, faculties, researchFields, stats }) {
+export default function FacultyExplorer({ result, faculties, researchFields, stats, filters }) {
   const t = useTranslations("Hero");
   const tFilters = useTranslations("Filters");
+  const router = useRouter();
+  const pathname = usePathname();
 
-  const [query, setQuery] = useState("");
-  const [faculty, setFaculty] = useState("all");
-  const [sortBy, setSortBy] = useState("citations");
-  const [activeTag, setActiveTag] = useState(null);
-  const [page, setPage] = useState(1);
-
+  // متن کادر جست‌وجو محلی است تا تایپ روان بماند؛ بعد از مکث به آدرس می‌رود
+  const [query, setQuery] = useState(filters.q);
   const listTopRef = useRef(null);
+
+  // تنها نقطه‌ای که آدرس را عوض می‌کند: فیلترهای فعلی + تغییرات جدید → ?q=...&sort=...
+  function updateUrl(changes) {
+    const next = { ...filters, ...changes };
+    const params = new URLSearchParams();
+    if (next.q) params.set("q", next.q);
+    if (next.facultyId) params.set("faculty", next.facultyId);
+    if (next.sort && next.sort !== "citations") params.set("sort", next.sort);
+    if (next.page > 1) params.set("page", String(next.page));
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  // debounce: ۴۰۰ میلی‌ثانیه بعد از آخرین کلید
+  useEffect(() => {
+    if (query === filters.q) return;
+    const id = setTimeout(() => updateUrl({ q: query.trim(), page: 1 }), 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   const sortOptions = [
     { value: "citations", label: tFilters("sortBy", { label: tFilters("sortCitations") }) },
     { value: "articles", label: tFilters("sortBy", { label: tFilters("sortArticles") }) },
-    { value: "az", label: tFilters("sortBy", { label: tFilters("sortAz") }) },
+    { value: "name", label: tFilters("sortBy", { label: tFilters("sortAz") }) },
   ];
 
-  const facultyOptions = useMemo(
-    () => [{ value: "all", label: tFilters("allFaculties") }, ...faculties.map((f) => ({ value: f, label: f }))],
-    [faculties, tFilters]
-  );
+  const facultyOptions = [
+    { value: "all", label: tFilters("allFaculties") },
+    ...faculties.map((f) => ({ value: f.id, label: f.name })),
+  ];
 
-  const filtered = useMemo(() => {
-    let list = professors.filter((p) => {
-      const matchesQuery =
-        !query.trim() ||
-        [p.fullName, p.department, p.group, ...p.interests].some((field) =>
-          field.toLowerCase().includes(query.trim().toLowerCase())
-        );
-      const matchesFaculty = faculty === "all" || p.department === faculty;
-      const matchesTag = !activeTag || p.interests.includes(activeTag);
-      return matchesQuery && matchesFaculty && matchesTag;
-    });
-
-    list = [...list].sort((a, b) => {
-      if (sortBy === "citations") return toNumber(b.citationsCount) - toNumber(a.citationsCount);
-      if (sortBy === "articles") return toNumber(b.articlesCount) - toNumber(a.articlesCount);
-      return a.fullName.localeCompare(b.fullName);
-    });
-
-    return list;
-  }, [professors, query, faculty, sortBy, activeTag]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
-  const withPageReset = (setter) => (value) => {
-    setter(value);
-    setPage(1);
-  };
+  const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   const goToPage = (n) => {
-    setPage(n);
+    updateUrl({ page: n });
     listTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const clearQuery = () => {
+    setQuery("");
+    updateUrl({ q: "", page: 1 });
   };
 
   return (
     <>
       {/* ---- هیرو: عنوان + جست‌وجو + تگ‌های داغ (پس‌زمینه تیره برند) ---- */}
       <section className="relative isolate overflow-hidden bg-primary-900 pb-24 pt-14 sm:pt-20">
-        {/* عکس دانشگاه: کامل و از نمای دورتر؛ دو طرف با نسخه‌ی آینه‌ای پر می‌شود تا درز دیده نشود */}
         <div aria-hidden="true" className="absolute inset-0 -z-30 flex items-stretch justify-center overflow-hidden">
           {[false, true, false, true, false].map((flipped, i) => (
             // eslint-disable-next-line @next/next/no-img-element
@@ -422,7 +447,6 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
             />
           ))}
         </div>
-        {/* لایه سورمه‌ای: رنگ برند را نگه می‌دارد و خوانایی متن را تضمین می‌کند */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-20 bg-primary-900/45 mix-blend-multiply"
@@ -457,7 +481,6 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
               {t("searchPlaceholder")}
             </label>
 
-            {/* حاشیه گرادینتی متحرک */}
             <div className="search-glow group rounded-full bg-gradient-to-r from-secondary-300 via-white/70 to-secondary-300 p-[2px] shadow-[0_10px_40px_-10px_rgba(255,255,255,0.35)] transition-shadow duration-300 focus-within:shadow-[0_10px_50px_-5px_rgba(255,255,255,0.55)]">
               <div className="flex items-center gap-2 rounded-full bg-white py-1.5 ps-2 pe-1.5">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-700 transition-colors group-focus-within:bg-primary-900 group-focus-within:text-white">
@@ -468,7 +491,7 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
                   id="faculty-search"
                   type="search"
                   value={query}
-                  onChange={(e) => withPageReset(setQuery)(e.target.value)}
+                  onChange={(e) => setQuery(e.target.value)}
                   placeholder={t("searchPlaceholder")}
                   className="min-w-0 flex-1 border-0 bg-transparent py-2 text-sm text-neutral-800 placeholder:text-neutral-400 !outline-none !shadow-none !ring-0 focus:!outline-none focus:!ring-0 focus-visible:!outline-none focus-visible:!ring-0 [&::-webkit-search-cancel-button]:hidden"
                 />
@@ -476,7 +499,7 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
                 {query && (
                   <button
                     type="button"
-                    onClick={() => withPageReset(setQuery)("")}
+                    onClick={clearQuery}
                     aria-label="پاک کردن"
                     className="grid size-8 shrink-0 place-items-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700"
                   >
@@ -488,20 +511,25 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
 
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
               <span className="text-xs text-neutral-300">{t("popularFields")}</span>
-              {researchFields.map((field) => (
-                <button
-                  key={field}
-                  type="button"
-                  onClick={() => withPageReset(setActiveTag)(activeTag === field ? null : field)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                    activeTag === field
-                      ? "bg-white text-primary-900"
-                      : "bg-white/10 text-primary-100 hover:bg-white/20"
-                  }`}
-                >
-                  {field}
-                </button>
-              ))}
+              {researchFields.map((field) => {
+                const active = filters.q === field;
+                return (
+                  <button
+                    key={field}
+                    type="button"
+                    onClick={() => {
+                      const next = active ? "" : field;
+                      setQuery(next);
+                      updateUrl({ q: next, page: 1 });
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                      active ? "bg-white text-primary-900" : "bg-white/10 text-primary-100 hover:bg-white/20"
+                    }`}
+                  >
+                    {field}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -509,7 +537,7 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
 
       <StatsBar stats={stats} />
 
-      {/* ---- نوار فیلتر، گرید کارت‌ها و صفحه‌بندی (پس‌زمینه روشن) ---- */}
+      {/* ---- نوار فیلتر، گرید کارت‌ها و صفحه‌بندی ---- */}
       <section className="container-page mt-10 pb-16">
         <div ref={listTopRef} className="scroll-mt-6" />
 
@@ -529,31 +557,35 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
             <CustomSelect
               ariaLabel={tFilters("allFaculties")}
               icon={Building2}
-              value={faculty}
-              onChange={withPageReset(setFaculty)}
+              value={filters.facultyId ?? "all"}
+              onChange={(v) => updateUrl({ facultyId: v === "all" ? undefined : v, page: 1 })}
               options={facultyOptions}
             />
 
             <CustomSelect
               ariaLabel="sort"
               icon={ArrowUpDown}
-              value={sortBy}
-              onChange={setSortBy}
+              value={filters.sort}
+              onChange={(v) => updateUrl({ sort: v, page: 1 })}
               options={sortOptions}
             />
           </div>
 
           <p className="flex items-center gap-1.5 text-xs text-neutral-400">
             <LayoutGrid className="size-3.5" />
-            {tFilters("showing", { shown: paginated.length, filtered: filtered.length, total: professors.length })}
+            {tFilters("showing", {
+              shown: result.items.length,
+              filtered: result.total,
+              total: result.total,
+            })}
           </p>
         </motion.div>
 
-        {paginated.length === 0 ? (
+        {result.items.length === 0 ? (
           <p className="mt-16 text-center text-sm text-neutral-500">{tFilters("noResults")}</p>
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {paginated.map((professor, i) => (
+            {result.items.map((professor, i) => (
               <motion.div
                 key={professor.slug}
                 className="h-full [&>*]:h-full"
@@ -570,7 +602,7 @@ export default function FacultyExplorer({ professors, faculties, researchFields,
 
         {totalPages > 1 && (
           <Pagination
-            current={currentPage}
+            current={result.page}
             total={totalPages}
             onChange={goToPage}
             prevLabel={tFilters("prev")}

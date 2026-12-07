@@ -212,7 +212,8 @@
   },
   "EducationTab": {
     "educationTitle": "سوابق تحصیلی و مدارک دانشگاهی",
-    "executiveTitle": "سوابق اجرایی، مدیریتی و سازمانی"
+    "executiveTitle": "سوابق اجرایی، مدیریتی و سازمانی",
+    "present": "اکنون"
   },
   "TeachingTab": {
     "title": "سوابق تدریس دانشگاهی (دروس سنوات گذشته)"

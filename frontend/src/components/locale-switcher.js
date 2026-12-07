@@ -2,7 +2,7 @@
 
 import { useLocale } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { useParams } from "next/navigation";
+
 
 // پرچم رسمی و دقیق جمهوری اسلامی ایران
 function IranFlag({ className = "w-6 h-4" }) {
@@ -55,11 +55,13 @@ export default function LocaleSwitcher() {
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
-  const params = useParams();
+
 
   const toggleLocale = () => {
     const nextLocale = locale === "fa" ? "en" : "fa";
-    router.replace({ pathname, params }, { locale: nextLocale });
+    // پارامترهای آدرس (?faculty=...&sort=...) را در لحظه‌ی کلیک می‌خوانیم و همراه می‌بریم
+    const search = window.location.search;
+    router.replace(`${pathname}${search}`, { locale: nextLocale });
   };
 
   const isFa = locale === "fa";
