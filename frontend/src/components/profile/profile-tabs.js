@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEdit } from "./editing/edit-context";
 
@@ -17,7 +18,7 @@ function RenameInput({ initial, onCommit, onCancel }) {
       defaultValue={initial}
       dir="auto"
       aria-label="عنوان منو"
-      className="w-32 rounded-full border border-brand bg-white px-3 py-1.5 text-xs outline-none sm:text-sm"
+      className="w-36 rounded-full border border-brand bg-white px-3 py-2 text-sm outline-none"
       onKeyDown={(e) => {
         const value = e.currentTarget.value.trim();
         if (e.key === "Enter") finish(() => onCommit(value));
@@ -42,7 +43,11 @@ function IconButton({ title, onClick, children, className = "" }) {
   );
 }
 
-export default function ProfileTabs({ tabs }) {
+/**
+ * تب‌ها + محتوا + ستون کناری (aside).
+ * نشانگر تب فعال با layoutId بین تب‌ها می‌لغزد (Framer Motion).
+ */
+export default function ProfileTabs({ tabs, aside }) {
   const edit = useEdit();
   const [activeId, setActiveId] = useState(tabs[0]?.id);
   const [renaming, setRenaming] = useState(null);
@@ -51,111 +56,148 @@ export default function ProfileTabs({ tabs }) {
   // اگر منوی فعال حذف شد، اولین منو فعال می‌شود
   const current = tabs.some((t) => t.id === activeId) ? activeId : tabs[0]?.id;
 
+    // پرش از پنل انتشار/تکمیل: منوی مربوط را باز کن و به بلوک/بخش برو
+  useEffect(() => {
+    const f = edit?.focus;
+    if (!f) return;
+    if (f.menuKey) setActiveId(f.menuKey);
+
+    const timer = setTimeout(() => {
+      const el = f.blockId
+        ? document.querySelector(`[data-block-id="${f.blockId}"]`)
+        : f.area === "contact"
+          ? document.getElementById("profile-contact")
+          : document.querySelector("[data-profile-root]");
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("focus-flash");
+      setTimeout(() => el.classList.remove("focus-flash"), 1800);
+    }, 80); // تا تب مقصد نمایان شود
+    return () => clearTimeout(timer);
+  }, [edit?.focus]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center gap-1 rounded-full border border-neutral-200 bg-white p-1.5 shadow-card sm:inline-flex">
-        {tabs.map((tab) => {
-          const active = tab.id === current;
+      <div className="sticky top-[var(--tabs-top,5rem)] z-20 flex justify-center">
+        <nav aria-label="بخش‌های پروفایل" className="profile-tabbar">
+          {tabs.map((tab) => {
+            const active = tab.id === current;
 
-          if (edit && renaming === tab.id) {
+            if (edit && renaming === tab.id) {
+              return (
+                <RenameInput
+                  key={tab.id}
+                  initial={tab.label}
+                  onCommit={(value) => {
+                    edit.setText({ menu: tab.id, path: ["title"] }, value);
+                    setRenaming(null);
+                  }}
+                  onCancel={() => setRenaming(null)}
+                />
+              );
+            }
+
             return (
-              <RenameInput
-                key={tab.id}
-                initial={tab.label}
-                onCommit={(value) => {
-                  edit.setText({ menu: tab.id, path: ["title"] }, value);
-                  setRenaming(null);
-                }}
-                onCancel={() => setRenaming(null)}
-              />
-            );
-          }
+              <div key={tab.id} className="flex items-center">
+                <button
+                  type="button"
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => {
+                    setActiveId(tab.id);
+                    setConfirmDelete(false);
+                  }}
+                  className={`relative whitespace-nowrap rounded-full px-5 py-2.5 text-sm transition-colors ${
+                    active ? "font-extrabold text-[color:var(--fg)]" : "font-medium text-neutral-600 hover:text-brand"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="profile-tab-pill"
+                      className="absolute inset-0 rounded-full bg-brand shadow-[0_10px_22px_-10px_var(--b)]"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="relative z-10 inline-flex items-center gap-1.5">
+                    {tab.icon}
+                    {tab.label || <span className="text-amber-500">بدون عنوان</span>}
+                    {tab.count && (
+                      <span
+                        className={`rounded-full px-2 py-px text-[11px] font-bold ${
+                          active ? "bg-white/20" : "bg-neutral-100 text-brand"
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    )}
+                  </span>
+                </button>
 
-          return (
-            <div key={tab.id} className="flex items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveId(tab.id);
-                  setConfirmDelete(false);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition-colors sm:text-sm ${
-                  active ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"
-                }`}
-              >
-                {tab.icon}
-                {tab.label || <span className="text-amber-500">بدون عنوان</span>}
-                {tab.count && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                      active ? "bg-white/20 text-white" : "bg-neutral-100 text-neutral-500"
-                    }`}
-                  >
-                    {tab.count}
+                {edit && active && (
+                  <span className="ms-1 flex items-center gap-0.5 text-neutral-500">
+                    <IconButton title="تغییر نام منو" onClick={() => setRenaming(tab.id)}>
+                      <Pencil className="size-3.5" />
+                    </IconButton>
+                    <IconButton title="انتقال منو به قبل" onClick={() => edit.moveMenu(tab.id, -1)}>
+                      <ArrowRight className="size-3.5 ltr:rotate-180" />
+                    </IconButton>
+                    <IconButton title="انتقال منو به بعد" onClick={() => edit.moveMenu(tab.id, 1)}>
+                      <ArrowRight className="size-3.5 rotate-180 ltr:rotate-0" />
+                    </IconButton>
+                    {confirmDelete ? (
+                      <button
+                        type="button"
+                        dir="rtl"
+                        autoFocus
+                        className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                        onClick={() => {
+                          edit.deleteMenu(tab.id);
+                          setConfirmDelete(false);
+                        }}
+                        onBlur={() => setConfirmDelete(false)}
+                      >
+                        حذف منو و محتوایش؟
+                      </button>
+                    ) : (
+                      <IconButton title="حذف منو" className="text-red-600" onClick={() => setConfirmDelete(true)}>
+                        <Trash2 className="size-3.5" />
+                      </IconButton>
+                    )}
                   </span>
                 )}
-              </button>
+              </div>
+            );
+          })}
 
-              {edit && active && (
-                <span className="ms-1 flex items-center gap-0.5 text-neutral-500">
-                  <IconButton title="تغییر نام منو" onClick={() => setRenaming(tab.id)}>
-                    <Pencil className="size-3.5" />
-                  </IconButton>
-                  <IconButton title="انتقال منو به قبل" onClick={() => edit.moveMenu(tab.id, -1)}>
-                    <ArrowRight className="size-3.5 ltr:rotate-180" />
-                  </IconButton>
-                  <IconButton title="انتقال منو به بعد" onClick={() => edit.moveMenu(tab.id, 1)}>
-                    <ArrowRight className="size-3.5 rotate-180 ltr:rotate-0" />
-                  </IconButton>
-                  {confirmDelete ? (
-                    <button
-                      type="button"
-                      dir="rtl"
-                      autoFocus
-                      className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                      onClick={() => {
-                        edit.deleteMenu(tab.id);
-                        setConfirmDelete(false);
-                      }}
-                      onBlur={() => setConfirmDelete(false)}
-                    >
-                      حذف منو و محتوایش؟
-                    </button>
-                  ) : (
-                    <IconButton title="حذف منو" className="text-red-600" onClick={() => setConfirmDelete(true)}>
-                      <Trash2 className="size-3.5" />
-                    </IconButton>
-                  )}
-                </span>
-              )}
-            </div>
-          );
-        })}
-
-        {edit && (
-          <button
-            type="button"
-            dir="rtl"
-            onClick={() => {
-              const key = edit.addMenu();
-              setActiveId(key);
-              setRenaming(key); // بلافاصله اسم منوی جدید را بنویس
-              setConfirmDelete(false);
-            }}
-            className="inline-flex items-center gap-1 rounded-full border border-dashed border-neutral-300 px-3 py-2 text-xs text-neutral-500 hover:border-brand hover:text-brand"
-          >
-            <Plus className="size-3.5" />
-            منو جدید
-          </button>
-        )}
+          {edit && (
+            <button
+              type="button"
+              dir="rtl"
+              onClick={() => {
+                const key = edit.addMenu();
+                setActiveId(key);
+                setRenaming(key); // بلافاصله اسم منوی جدید را بنویس
+                setConfirmDelete(false);
+              }}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-neutral-300 px-3.5 py-2 text-xs text-neutral-500 hover:border-brand hover:text-brand"
+            >
+              <Plus className="size-3.5" />
+              منو جدید
+            </button>
+          )}
+        </nav>
       </div>
 
-      {/* هر تب همیشه در DOM رندر می‌شود (فقط مخفی/نمایان)، برای SEO و حفظ state */}
-      {tabs.map((tab) => (
-        <div key={tab.id} className={tab.id === current ? "" : "hidden"}>
-          {tab.content}
+      <div className="mt-8 grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_370px]">
+        {/* هر تب همیشه در DOM است (فقط مخفی/نمایان)، برای SEO و حفظ state */}
+        <div className="min-w-0">
+          {tabs.map((tab) => (
+            <div key={tab.id} className={tab.id === current ? "tab-panel-in" : "hidden"}>
+              {tab.content}
+            </div>
+          ))}
         </div>
-      ))}
+        {aside}
+      </div>
     </div>
   );
 }

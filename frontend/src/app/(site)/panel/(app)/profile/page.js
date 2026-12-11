@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getMessages } from "next-intl/server";
 import { getMe } from "@/lib/api/session";
-import { getDraft, getProfessorContext } from "@/lib/api/draft";
+import { getDraft, getProfessorContext, listVersions } from "@/lib/api/draft";
+import { getLanguagePolicy } from "@/lib/api/settings";
 import { can } from "@/lib/permissions";
 import ProfileEditor from "@/components/panel/profile-editor/profile-editor";
 
@@ -10,6 +11,7 @@ const PREVIEW_NAMESPACES = [
   "ProfileHero",
   "ProfileGenerated",
   "Tabs",
+  "BioTab",
   "EducationTab",
   "PublicationsTab",
   "ProfileSidebar",
@@ -29,7 +31,15 @@ export default async function ProfileEditPage() {
   const me = await getMe();
   if (!me || !can(me, "profile.update.own")) redirect("/panel");
 
-  const [initial, context, messages] = await Promise.all([getDraft(), getProfessorContext(), loadPreviewMessages()]);
+  const [initial, context, messages, policy, versions] = await Promise.all([
+    getDraft(),
+    getProfessorContext(),
+    loadPreviewMessages(),
+    getLanguagePolicy(),
+    listVersions(),
+  ]);
 
-  return <ProfileEditor initial={initial} context={context} messages={messages} />;
+  return (
+    <ProfileEditor initial={initial} context={context} messages={messages} policy={policy} initialVersions={versions} />
+  );
 }

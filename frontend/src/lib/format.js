@@ -31,3 +31,21 @@ export function formatYearRange(start, end, locale, presentLabel) {
   if (end) return fmt(end);
   return "";
 }
+
+// سال میلادی بدون جداکننده‌ی هزارگان: 2024 → «۲۰۲۴» یا "2024"
+export function formatYear(year, locale) {
+  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-US", { useGrouping: false }).format(year);
+}
+
+// حروف اول نام برای آواتار جایگزین: «دکتر علیرضا رضایی» → «ع ر»، "Dr. Alireza Rezaei" → "AR"
+export function initialsOf(fullName, locale) {
+  const words = String(fullName ?? "")
+    .replace(/^(دکتر|مهندس|پروفسور|Dr\.?|Prof\.?|Eng\.?)\s+/i, "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "";
+  const first = [...words[0]][0];
+  const last = words.length > 1 ? [...words[words.length - 1]][0] : "";
+  return locale === "fa" ? [first, last].filter(Boolean).join(" ") : `${first}${last}`.toUpperCase();
+}

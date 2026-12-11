@@ -1,4 +1,5 @@
 import { EMPTY_DOC } from "./rich-text-convert";
+import { isHttpUrl, isOrcid } from "./validators";
 
 // قواعد حل زبان (قرارداد v0.3، بخش ۴.۱): سند دوزبانه + یک زبان → PublicProfile تک‌زبانه.
 // edit = true: برای ویرایشگر؛ هیچ‌چیز حذف نمی‌شود تا استاد بتواند خالی‌ها را پر کند.
@@ -30,7 +31,12 @@ function hasDocContent(node) {
   return (node.content ?? []).some(hasDocContent);
 }
 
-function resolveList(items = [], locale, { required, optional = [], plain = [] }, edit) {
+function resolveList(
+  items = [],
+  locale,
+  { required, optional = [], plain = [] },
+  edit,
+) {
   const notes = [];
   const out = [];
 
@@ -46,7 +52,8 @@ function resolveList(items = [], locale, { required, optional = [], plain = [] }
       notes.push(`آیتم ${i + 1} (${FIELD_LABELS[missingKey] ?? missingKey})`);
       return; // این آیتم کنار گذاشته می‌شود
     }
-    for (const key of optional) resolved[key] = text(item[key], locale) || null;
+    for (const key of optional)
+      resolved[key] = text(item[key], locale) || (edit ? "" : null);
     for (const key of plain) resolved[key] = item[key] ?? null;
     out.push(resolved);
   });
@@ -60,10 +67,13 @@ function listBlock(data, locale, spec, edit) {
 }
 
 // هر resolver: (داده‌ی دوزبانه، زبان، ctx، edit) → { data: تک‌زبانه | null, notes, silent? }
-const RESOLVERS = {
+export const RESOLVERS = {
   heading(data, locale, ctx, edit) {
     const value = text(data.text, locale);
-    return { data: value || edit ? { level: data.level ?? 2, text: value } : null, notes: [] };
+    return {
+      data: value || edit ? { level: data.level ?? 2, text: value } : null,
+      notes: [],
+    };
   },
 
   rich_text(data, locale, ctx, edit) {
@@ -73,16 +83,38 @@ const RESOLVERS = {
   },
 
   education_list: (data, locale, ctx, edit) =>
-    listBlock(data, locale, { required: ["degree", "field", "institution"], plain: ["startYear", "endYear"] }, edit),
+    listBlock(
+      data,
+      locale,
+      {
+        required: ["degree", "field", "institution"],
+        plain: ["startYear", "endYear"],
+      },
+      edit,
+    ),
 
   executive_roles_list: (data, locale, ctx, edit) =>
-    listBlock(data, locale, { required: ["title", "organization"], plain: ["startYear", "endYear"] }, edit),
+    listBlock(
+      data,
+      locale,
+      { required: ["title", "organization"], plain: ["startYear", "endYear"] },
+      edit,
+    ),
 
   teaching_list: (data, locale, ctx, edit) =>
-    listBlock(data, locale, { required: ["title", "level"], optional: ["term", "institution"] }, edit),
+    listBlock(
+      data,
+      locale,
+      { required: ["title", "level"], optional: ["term", "institution"] },
+      edit,
+    ),
 
   gallery(data, locale, ctx, edit) {
-    const items = (data.items ?? []).map((img) => ({ mediaId: img.mediaId, url: img.url, alt: text(img.alt, locale) }));
+    const items = (data.items ?? []).map((img) => ({
+      mediaId: img.mediaId,
+      url: img.url,
+      alt: text(img.alt, locale),
+    }));
     return { data: items.length > 0 || edit ? { items } : null, notes: [] };
   },
 
@@ -96,9 +128,17 @@ const RESOLVERS = {
         (!yearTo || p.year <= yearTo),
     );
     items = [...items]
-      .sort((a, b) => (data.sort === "citations" ? (b.citationsCount ?? 0) - (a.citationsCount ?? 0) : b.year - a.year))
+      .sort((a, b) =>
+        data.sort === "citations"
+          ? (b.citationsCount ?? 0) - (a.citationsCount ?? 0)
+          : b.year - a.year,
+      )
       .slice(0, limit);
-    return { data: items.length > 0 || edit ? { ...data, items } : null, notes: [], silent: true };
+    return {
+      data: items.length > 0 || edit ? { ...data, items } : null,
+      notes: [],
+      silent: true,
+    };
   },
 };
 
@@ -111,9 +151,27 @@ function resolveBlocks(blocks = [], locale, ctx, where, notes, edit) {
     const result = resolver(block.data, locale, ctx, edit);
     const label = BLOCK_LABELS[block.type] ?? block.type;
 
-    if (!result.data && !result.silent) notes.push(`${where} ← «${label}»: ترجمه ندارد و نمایش داده نمی‌شود`);
-    if (result.data) out.push({ id: block.id, type: block.type, data: result.data });
-    for (const note of result.notes) notes.push(`${where} ← «${label}»: ${note} ترجمه ندارد`);
+    if (!result.data && !result.silent)
+      notes.push(`${where} ← «${label}»: ترجمه ندارد و نمایش داده نمی‌شود`);
+    if (result.data)
+      out.push({ id: block.id, type: block.type, data: result.data });
+    for (const note of result.notes)
+      notes.push(`${where} ← «${label}»: ${note} ترجمه ندارد`);
+  }
+  return out;
+}
+
+// پیوندها: در صفحه‌ی عمومی فقط مقدارهای معتبر؛ در ویرایشگر مقدار خام تا خطا دیده شود
+const LINK_KEYS = ["orcid", "scholar", "github", "researchgate", "website"];
+function cleanLinks(links = {}, edit) {
+  if (edit) return links;
+  const out = {};
+  for (const key of LINK_KEYS) {
+    const value = (links[key] ?? "").trim();
+    out[key] =
+      value && (key === "orcid" ? isOrcid(value) : isHttpUrl(value))
+        ? value
+        : null;
   }
   return out;
 }
@@ -135,7 +193,14 @@ export function resolveProfile(doc, locale, ctx, { edit = false } = {}) {
         notes.push(`${where}: عنوان ترجمه ندارد و کل منو نمایش داده نمی‌شود`);
         return;
       }
-      const blocks = resolveBlocks(menu.blocks, locale, ctx, where, notes, edit);
+      const blocks = resolveBlocks(
+        menu.blocks,
+        locale,
+        ctx,
+        where,
+        notes,
+        edit,
+      );
       if (blocks.length === 0 && !edit) {
         notes.push(`${where}: هیچ بلوک قابل‌نمایشی ندارد و نمایش داده نمی‌شود`);
         return;
@@ -143,7 +208,14 @@ export function resolveProfile(doc, locale, ctx, { edit = false } = {}) {
       menus.push({ key: menu.key, title, order: menu.order, blocks });
     });
 
-  const sidebar = resolveBlocks(doc.sidebar, locale, ctx, "سایدبار", notes, edit);
+  const sidebar = resolveBlocks(
+    doc.sidebar,
+    locale,
+    ctx,
+    "سایدبار",
+    notes,
+    edit,
+  );
   const { identity, contact } = doc;
 
   const profile = {
@@ -154,7 +226,12 @@ export function resolveProfile(doc, locale, ctx, { edit = false } = {}) {
     availableLocales: ["fa", "en"],
     fallbackUsed: false,
     schemaVersion: doc.schemaVersion,
-    seo: { title: text(identity.fullName, locale), description: "", noindex: false, canonicalUrl: "" },
+    seo: {
+      title: text(identity.fullName, locale),
+      description: "",
+      noindex: false,
+      canonicalUrl: "",
+    },
     identity: {
       fullName: text(identity.fullName, locale),
       rank: { key: ctx.rank.key, label: ctx.rank.label[locale] },
@@ -163,23 +240,33 @@ export function resolveProfile(doc, locale, ctx, { edit = false } = {}) {
       positionTitle: opt(identity.positionTitle),
       summary: opt(identity.summary),
       interests: identity.interests?.[locale] ?? [],
-      avatarUrl: ctx.avatarUrl,
+      // اگر استاد تصویر را تغییر یا حذف کرده، مقدار سند ملاک است (null = بدون تصویر)
+      avatarUrl:
+        identity.avatarUrl !== undefined ? identity.avatarUrl : ctx.avatarUrl,
     },
     theme: doc.theme,
     contact: {
-      email: contact.email?.visibility === "public" && contact.email.value ? contact.email.value : null,
-      phone: contact.phone?.visibility === "public" && contact.phone.value ? contact.phone.value : null,
-      officeLabel: text(contact.officeLabel, locale) || null,
+      email:
+        contact.email?.visibility === "public" && contact.email.value
+          ? contact.email.value
+          : null,
+      phone:
+        contact.phone?.visibility === "public" && contact.phone.value
+          ? contact.phone.value
+          : null,
+      officeLabel: text(contact.officeLabel, locale) || (edit ? "" : null),
       officeHours: contact.officeHours ?? [],
-      links: contact.links ?? {},
+      links: cleanLinks(contact.links, edit),
     },
     stats: ctx.stats,
     menus,
     sidebar,
     acceptingStudents: {
       value: Boolean(doc.acceptingStudents?.value),
-      text: text(doc.acceptingStudents?.text, locale) || null,
+      text: text(doc.acceptingStudents?.text, locale) || (edit ? "" : null),
     },
+    // فقط برای ویرایشگر: مقدار خام ایمیل/تلفن (حتی اگر خصوصی‌اند) تا استاد بتواند وارد کند
+    draft: edit ? { email: contact.email, phone: contact.phone } : null,
   };
 
   return { profile, notes };

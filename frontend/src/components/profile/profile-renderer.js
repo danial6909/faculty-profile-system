@@ -1,11 +1,12 @@
 import { useLocale } from "next-intl";
 import { User, GraduationCap, BookMarked, Library, FileText } from "lucide-react";
 import ProfileHero from "./profile-hero";
+import ProfileStats from "./profile-stats";
 import ProfileSidebar from "./profile-sidebar";
 import ProfileTabs from "./profile-tabs";
-import BlockInserter from "./editing/block-inserter";
-import { BlockList } from "./blocks/block-renderer";
+import { SectionedBlocks } from "./blocks/block-renderer";
 import { formatNumber } from "@/lib/format";
+import { profileThemeVars } from "@/lib/color";
 
 const ICON_CLASS = "size-3.5";
 const MENU_ICONS = {
@@ -18,10 +19,10 @@ const MENU_ICONS = {
 export default function ProfileRenderer({ profile }) {
   const locale = useLocale();
 
-  // هر منو یک تب؛ ترتیب با order
+  // هر منو یک تب؛ ترتیب با order. علایق پژوهشی در کارت اول اولین منو نشان داده می‌شوند.
   const tabs = [...profile.menus]
     .sort((a, b) => a.order - b.order)
-    .map((menu) => ({
+    .map((menu, index) => ({
       id: menu.key,
       label: menu.title,
       icon: MENU_ICONS[menu.key] ?? <FileText className={ICON_CLASS} />,
@@ -30,22 +31,20 @@ export default function ProfileRenderer({ profile }) {
           ? formatNumber(profile.stats.articlesCount, locale)
           : undefined,
       content: (
-        <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-card">
-          <BlockList blocks={menu.blocks} />
-          {/* فقط در پنل دیده می‌شود */}
-          <BlockInserter scope={{ menu: menu.key }} />
-        </section>
+        <SectionedBlocks
+          blocks={menu.blocks}
+          scope={{ menu: menu.key }}
+          interests={index === 0 ? profile.identity.interests : null}
+        />
       ),
     }));
 
   return (
-    <div style={{ "--brand-primary": profile.theme.primaryColor }}>
+    <div className="profile-theme" style={profileThemeVars(profile.theme)}>
       <ProfileHero profile={profile} />
-      <div className="container-page grid grid-cols-1 gap-6 py-8 lg:grid-cols-[1fr_340px]">
-        <div>
-          <ProfileTabs tabs={tabs} />
-        </div>
-        <ProfileSidebar profile={profile} />
+      <ProfileStats profile={profile} />
+      <div className="container-page pb-16 pt-8">
+        <ProfileTabs tabs={tabs} aside={<ProfileSidebar profile={profile} />} />
       </div>
     </div>
   );

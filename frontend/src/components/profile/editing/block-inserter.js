@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useEdit } from "./edit-context";
 import { ADDABLE_BLOCKS } from "@/lib/profile/doc-ops";
 
-const SOON = ["سوابق تحصیلی", "سوابق اجرایی", "دروس", "تصویر", "گالری", "ویدیو"];
+const SOON = ["تصویر", "گالری", "ویدیو"];
 
 // scope = { menu: key } یا { sidebar: true }
 export default function BlockInserter({ scope }) {

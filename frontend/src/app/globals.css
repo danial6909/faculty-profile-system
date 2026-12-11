@@ -223,3 +223,167 @@ body {
 div.editable:empty {
   display: block;
 }
+
+/* =====================================================================
+   طراحی صفحه‌ی پروفایل استاد
+   همه‌ی رنگ‌ها از چهار متغیر می‌آیند که ProfileRenderer روی wrapper می‌گذارد:
+   --b (رنگ اصلی)  --a (تأکیدی)  --fg (متن روی اصلی)  --oa (متن روی تأکیدی)
+   ===================================================================== */
+
+@keyframes prof-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes prof-spin { to { transform: rotate(360deg); } }
+@keyframes prof-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+@keyframes prof-drift { 0%, 100% { background-position: 0 0, 100% 100%; } 50% { background-position: 35% 25%, 65% 75%; } }
+@keyframes prof-shimmer { to { background-position: -200% 0; } }
+@keyframes prof-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--a) 75%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+
+.profile-theme {
+  --line: color-mix(in oklab, var(--b) 14%, #e6e2d9);
+  background-color: color-mix(in oklab, var(--b) 4%, #faf8f3);
+  background-image: radial-gradient(color-mix(in oklab, var(--b) 16%, transparent) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+
+.rise { animation: prof-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: var(--d, 0s); }
+.tab-panel-in { animation: prof-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.profile-float-a { animation: prof-float 5s ease-in-out infinite; }
+.profile-float-b { animation: prof-float 6s ease-in-out -2s infinite; }
+.profile-pulse { animation: prof-pulse 1.8s infinite; }
+
+/* ---- هیرو ---- */
+.profile-hero { position: relative; background: var(--b); color: var(--fg); }
+.profile-aura {
+  position: absolute; inset: -25%;
+  background:
+    radial-gradient(40% 50% at 22% 25%, color-mix(in oklab, var(--a) 50%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 85% 90%, color-mix(in oklab, var(--fg) 22%, transparent), transparent 70%);
+  background-size: 140% 140%;
+  animation: prof-drift 20s ease-in-out infinite;
+}
+.profile-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--fg) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--fg) 9%, transparent) 1px, transparent 1px);
+  background-size: 52px 52px;
+  -webkit-mask-image: radial-gradient(75% 95% at 85% 15%, #000, transparent);
+  mask-image: radial-gradient(75% 95% at 85% 15%, #000, transparent);
+}
+.profile-rings {
+  position: absolute; width: 760px; height: 760px; top: -300px; inset-inline-start: -260px;
+  opacity: 0.2; animation: prof-spin 90s linear infinite; pointer-events: none;
+}
+.profile-glass {
+  background: color-mix(in oklab, var(--fg) 11%, transparent);
+  border: 1px solid color-mix(in oklab, var(--fg) 24%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.avatar-ring {
+  padding: 7px; border-radius: 9999px;
+  background: conic-gradient(from 0deg, var(--a), transparent 38%, var(--a) 62%, transparent);
+  animation: prof-spin 9s linear infinite;
+}
+.avatar-core { border-radius: 9999px; background: var(--b); padding: 7px; box-sizing: border-box; animation: prof-spin 9s linear infinite reverse; }
+.profile-cta {
+  background: linear-gradient(110deg, var(--a) 30%, color-mix(in oklab, var(--a) 55%, #fff) 50%, var(--a) 70%);
+  background-size: 200% 100%;
+  animation: prof-shimmer 3.6s linear infinite;
+  color: var(--oa);
+  box-shadow: 0 16px 30px -14px var(--a);
+}
+
+/* ---- کارت‌ها و اجزا ---- */
+.profile-stats {
+  background: #fff; border: 1px solid var(--line); border-radius: 28px; padding: 24px 8px;
+  box-shadow: 0 30px 60px -26px color-mix(in oklab, var(--b) 65%, transparent);
+}
+.profile-card {
+  background: #fff; border: 1px solid var(--line); border-radius: 26px; padding: 32px;
+  transition: transform 0.35s, box-shadow 0.35s, border-color 0.35s;
+}
+.profile-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in oklab, var(--b) 35%, #e6e2d9);
+  box-shadow: 0 26px 50px -28px color-mix(in oklab, var(--b) 55%, transparent);
+}
+.profile-ico {
+  display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; flex: none;
+  background: color-mix(in oklab, var(--b) 10%, #fff); color: var(--b);
+}
+.profile-soft { background: color-mix(in oklab, var(--b) 6%, #fff); }
+.profile-tag {
+  background: color-mix(in oklab, var(--b) 8%, #fff); color: color-mix(in oklab, var(--b) 70%, #000);
+  transition: background 0.25s, color 0.25s, transform 0.25s;
+}
+.profile-tag:hover { background: var(--b); color: var(--fg); transform: translateY(-2px); }
+.profile-chip-dark { display: inline-flex; border-radius: 9999px; background: #121c2b; color: #fff; font-size: 12px; padding: 3px 12px; }
+.profile-accept {
+  position: relative; overflow: hidden; color: var(--fg); border-radius: 26px; padding: 28px;
+  background: linear-gradient(150deg, var(--b), color-mix(in oklab, var(--b) 55%, #000));
+}
+
+/* ---- نوار تب‌ها ---- */
+.profile-tabbar {
+  display: flex; gap: 4px; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  padding: 6px; border-radius: 9999px;
+  background: color-mix(in oklab, #fff 82%, transparent);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  box-shadow: 0 14px 34px -18px color-mix(in oklab, var(--b) 50%, transparent);
+}
+.profile-tabbar::-webkit-scrollbar { display: none; }
+
+/* ---- خط زمانی ---- */
+.profile-tl { position: relative; padding-inline-start: 34px; }
+.profile-tl::before {
+  content: ""; position: absolute; inset-inline-start: 7px; top: 8px; bottom: 8px; width: 2px;
+  background: linear-gradient(var(--b), transparent);
+}
+.profile-tl-item { position: relative; padding-bottom: 26px; }
+.profile-tl-item:last-child { padding-bottom: 0; }
+.profile-tl-dot {
+  position: absolute; inset-inline-start: -34px; top: 7px; width: 16px; height: 16px; border-radius: 9999px;
+  background: var(--b); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--b);
+}
+.profile-tl-dot.is-live { animation: prof-pulse 2s infinite; }
+
+/* ---- مقالات ---- */
+.profile-pub {
+  display: grid; grid-template-columns: 78px 1fr; gap: 18px; padding: 18px 0;
+  border-top: 1px dashed #dcd7ca; transition: transform 0.3s;
+}
+.profile-pub:first-child { border-top: 0; padding-top: 0; }
+.profile-pub:hover { transform: translateX(-6px); }
+.profile-pub:dir(ltr):hover { transform: translateX(6px); }
+.profile-pub-year { font-size: 34px; font-weight: 900; line-height: 1.1; color: color-mix(in oklab, var(--b) 28%, #fff); }
+
+/* ---- فرم ---- */
+.profile-input {
+  width: 100%; border: 1px solid #d3cec1; border-radius: 14px; padding: 12px 15px; font-size: 14px; background: #fff;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+.profile-input:focus { outline: 0; border-color: var(--b); box-shadow: 0 0 0 4px color-mix(in oklab, var(--b) 18%, transparent); }
+
+/* ---- کاهش حرکت و حالت ویرایش ---- */
+@media (prefers-reduced-motion: reduce) {
+  .rise, .tab-panel-in, .profile-aura, .profile-rings, .avatar-ring, .avatar-core, .profile-cta,
+  .profile-float-a, .profile-float-b, .profile-pulse, .profile-tl-dot.is-live { animation: none !important; }
+  .profile-card, .profile-tag, .profile-pub { transition: none !important; }
+}
+[data-editing] .rise, [data-editing] .tab-panel-in { animation: none; }
+
+/* در حالت ویرایش آواتار نمی‌چرخد تا دکمه‌هایش ثابت بمانند */
+[data-editing] .avatar-ring,
+[data-editing] .avatar-core { animation: none; }
+
+
+/* هایلایت موقت هدفِ «برو به» */
+@keyframes prof-flash {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--b) 55%, transparent); background-color: color-mix(in oklab, var(--b) 10%, transparent); }
+  100% { box-shadow: 0 0 0 18px transparent; background-color: transparent; }
+}
+.focus-flash { animation: prof-flash 1.8s ease-out; border-radius: 16px; }

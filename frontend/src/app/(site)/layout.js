@@ -1,5 +1,6 @@
 import localFont from "next/font/local";
 import "../globals.css";
+import MotionProvider from "@/components/motion-provider";
 
 // همون فونت self-host شده، فقط برای مسیرهای غیرعمومی (پنل/ورود) که فعلاً
 // چندزبانه نیستن — همیشه فارسی/RTL.
@@ -17,8 +18,15 @@ export const metadata = {
 
 export default function SiteRootLayout({ children }) {
   return (
-    <html lang="fa" dir="rtl" data-scroll-behavior="smooth" className={vazirmatn.variable}>
-      <body>{children}</body>
+    <html
+      lang="fa"
+      dir="rtl"
+      data-scroll-behavior="smooth"
+      className={vazirmatn.variable}
+    >
+      <body>
+        <MotionProvider>{children}</MotionProvider>
+      </body>
     </html>
   );
 }

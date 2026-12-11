@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
+import MotionProvider from "@/components/motion-provider";
 
 const vazirmatn = localFont({
   src: "../fonts/Vazirmatn-Variable.ttf",
@@ -12,7 +13,8 @@ const vazirmatn = localFont({
   weight: "100 900",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://profile.example.ac.ir";
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://profile.example.ac.ir";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -42,7 +44,9 @@ export async function generateMetadata({ params }) {
       siteName,
       title: siteName,
       description: t("homeDescription"),
-      images: [{ url: "/og-cover.png", width: 1200, height: 630, alt: siteName }],
+      images: [
+        { url: "/og-cover.png", width: 1200, height: 630, alt: siteName },
+      ],
     },
     twitter: {
       card: "summary_large_image",
@@ -50,7 +54,11 @@ export async function generateMetadata({ params }) {
       description: t("homeDescription"),
       images: ["/og-cover.png"],
     },
-    robots: { index: true, follow: true, googleBot: { index: true, follow: true } },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: { index: true, follow: true },
+    },
     icons: { icon: "/favicon.ico" },
   };
 }
@@ -96,7 +104,9 @@ export default async function LocaleRootLayout({ children, params }) {
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          <MotionProvider>{children}</MotionProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

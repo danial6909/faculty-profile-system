@@ -1,8 +1,11 @@
 import { cache } from "react";
 import { getTranslations } from "next-intl/server";
 import { getPublicProfileMock, listSitemapEntriesMock } from "./mock/profile";
+import { getPublishedDocument, getProfessorContext } from "./draft";
+import { resolveProfile } from "@/lib/profile/resolve";
 
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://profile.example.ac.ir";
 
 async function getProfileTranslators(locale) {
   const ns = (namespace) => getTranslations({ locale, namespace });
@@ -23,12 +26,39 @@ async function getProfileTranslators(locale) {
   return { t, tTabs, tBio, tEdu, tTeach, tPubs, tSide, tFaculty, tGroup, tRank, tBadge, tRoom };
 }
 
+// Mock: اگر استاد چیزی منتشر کرده باشد، صفحه‌ی عمومی از همان نسخه‌ی منتشرشده ساخته می‌شود
+// (در بک‌اند واقعی این کار را خود API می‌کند و شکل خروجی همین است)
+async function buildFromPublished(slug, locale) {
+  const published = await getPublishedDocument(slug);
+  if (!published) return null;
+
+  const ctx = await getProfessorContext();
+  const { profile } = resolveProfile(published, locale, ctx);
+  const hasEnglish = resolveProfile(published, "en", ctx).profile.menus.length > 0;
+  const prefix = locale === "fa" ? "" : "/en";
+  const { identity } = profile;
+
+  return {
+    ...profile,
+    availableLocales: hasEnglish ? ["fa", "en"] : ["fa"],
+    seo: {
+      title: `${identity.fullName} | ${identity.faculty.name}`,
+      description: identity.summary ?? `${identity.rank.label} — ${identity.department.name}`,
+      noindex: locale === "en" && !hasEnglish,
+      canonicalUrl: `${SITE_URL}${prefix}/professor/${slug}`,
+    },
+  };
+}
+
 /**
  * پروفایل عمومی یک استاد. اگر پیدا نشد null (در API واقعی: پاسخ 404).
  * @returns {Promise<import("./types").PublicProfile | null>}
  */
 export const getPublicProfile = cache(async (slug, locale = "fa") => {
   if (USE_MOCKS) {
+    const fromPublished = await buildFromPublished(slug, locale);
+    if (fromPublished) return fromPublished;
+
     const tr = await getProfileTranslators(locale);
     return getPublicProfileMock(slug, locale, tr);
   }

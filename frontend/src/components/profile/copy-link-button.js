@@ -24,7 +24,7 @@ export default function CopyLinkButton({ tone = "light" }) {
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-white/15"
+        className="profile-glass inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-[15px] font-medium text-[color:var(--fg)] transition-transform hover:-translate-y-0.5"
       >
         {copied ? <Check className="size-3.5" /> : <Share2 className="size-3.5" />}
         {copied ? t("copyLinkDone") : t("copyLink")}
