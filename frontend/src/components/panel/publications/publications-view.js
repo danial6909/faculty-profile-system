@@ -6,7 +6,10 @@ import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import Button from "@/components/ui/button";
 import Card from "@/components/ui/card";
 import { VENUE_LABELS, VENUE_TYPES } from "@/lib/publications/validate";
-import { removePublication, savePublication } from "@/app/(site)/panel/(app)/publications/actions";
+import {
+  removePublication,
+  savePublication,
+} from "@/app/(site)/panel/(app)/publications/actions";
 import PublicationForm from "./publication-form";
 
 const fa = new Intl.NumberFormat("fa-IR", { useGrouping: false });
@@ -15,7 +18,30 @@ const faGroup = new Intl.NumberFormat("fa-IR");
 const selectCls =
   "rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-export default function PublicationsView({ result, years, filters, ownerName }) {
+const APPROVAL = {
+  pending_approval: ["در انتظار تأیید", "bg-primary-50 text-primary-800"],
+  changes_requested: ["نیازمند اصلاح", "bg-amber-50 text-amber-800"],
+  rejected: ["ردشده", "bg-red-50 text-red-700"],
+};
+
+function ApprovalBadge({ approval, isLive }) {
+  const [label, cls] = APPROVAL[approval.state] ?? [
+    approval.state,
+    "bg-neutral-100 text-neutral-600",
+  ];
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 ${cls}`}>
+      {isLive ? `تغییرات: ${label}` : `منتشر نشده · ${label}`}
+    </span>
+  );
+}
+
+export default function PublicationsView({
+  result,
+  years,
+  filters,
+  ownerName,
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const dialogRef = useRef(null);
@@ -64,7 +90,14 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
       const res = await savePublication(editing.pub?.id ?? null, values);
       if (res.ok) {
         setEditing(null);
-        setMessage({ ok: true, text: editing.pub ? "مقاله ویرایش شد." : "مقاله اضافه شد." });
+        setMessage({
+          ok: true,
+          text: res.pending
+            ? "برای تأیید مدیر ارسال شد."
+            : editing.pub
+              ? "مقاله ویرایش شد."
+              : "مقاله اضافه شد.",
+        });
         router.refresh();
       } else {
         setServerErrors(res.errors ?? {});
@@ -77,7 +110,11 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
     setConfirmId(null);
     startTransition(async () => {
       const res = await removePublication(id);
-      setMessage(res.ok ? { ok: true, text: "مقاله حذف شد." } : { ok: false, text: res.message });
+      setMessage(
+        res.ok
+          ? { ok: true, text: "مقاله حذف شد." }
+          : { ok: false, text: res.message },
+      );
       if (res.ok) router.refresh();
     });
   }
@@ -89,14 +126,20 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-neutral-900">مقالات و انتشارات</h1>
+          <h1 className="text-lg font-bold text-neutral-900">
+            مقالات و انتشارات
+          </h1>
           <p className="mt-1 text-xs text-neutral-500">
-            {faGroup.format(result.total)} مورد{hasFilters ? " (با فیلتر)" : ""}. این مقالات در صفحه‌ی عمومی شما نمایش داده می‌شوند.
+            {faGroup.format(result.total)} مورد{hasFilters ? " (با فیلتر)" : ""}
+            . این مقالات در صفحه‌ی عمومی شما نمایش داده می‌شوند.
           </p>
         </div>
         <div className="flex items-center gap-3">
           {message && (
-            <p role="status" className={`text-xs ${message.ok ? "text-secondary-700" : "text-red-600"}`}>
+            <p
+              role="status"
+              className={`text-xs ${message.ok ? "text-secondary-700" : "text-red-600"}`}
+            >
               {message.text}
             </p>
           )}
@@ -109,7 +152,10 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[14rem] flex-1">
-          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+          <Search
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-neutral-400"
+            aria-hidden="true"
+          />
           <input
             type="search"
             value={query}
@@ -123,7 +169,12 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
           aria-label="سال"
           className={selectCls}
           value={filters.year ?? ""}
-          onChange={(e) => updateUrl({ year: e.target.value ? Number(e.target.value) : undefined, page: 1 })}
+          onChange={(e) =>
+            updateUrl({
+              year: e.target.value ? Number(e.target.value) : undefined,
+              page: 1,
+            })
+          }
         >
           <option value="">همه‌ی سال‌ها</option>
           {years.map((y) => (
@@ -136,7 +187,9 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
           aria-label="نوع انتشار"
           className={selectCls}
           value={filters.type ?? ""}
-          onChange={(e) => updateUrl({ type: e.target.value || undefined, page: 1 })}
+          onChange={(e) =>
+            updateUrl({ type: e.target.value || undefined, page: 1 })
+          }
         >
           <option value="">همه‌ی انواع</option>
           {VENUE_TYPES.map((t) => (
@@ -150,16 +203,26 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
       {result.items.length === 0 ? (
         <Card>
           <p className="py-8 text-center text-sm text-neutral-500">
-            {hasFilters ? "مقاله‌ای با این فیلترها پیدا نشد." : "هنوز مقاله‌ای ثبت نکرده‌ای. با «افزودن مقاله» شروع کن."}
+            {hasFilters
+              ? "مقاله‌ای با این فیلترها پیدا نشد."
+              : "هنوز مقاله‌ای ثبت نکرده‌ای. با «افزودن مقاله» شروع کن."}
           </p>
         </Card>
       ) : (
         <ul className="flex flex-col gap-3">
           {result.items.map((pub) => (
-            <li key={pub.id} className="flex gap-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-card">
-              <span className="w-14 shrink-0 pt-0.5 text-2xl font-black leading-none text-neutral-300">{fa.format(pub.year)}</span>
+            <li
+              key={pub.id}
+              className="flex gap-4 rounded-2xl border border-neutral-200 bg-white p-4 shadow-card"
+            >
+              <span className="w-14 shrink-0 pt-0.5 text-2xl font-black leading-none text-neutral-300">
+                {fa.format(pub.year)}
+              </span>
               <div className="min-w-0 flex-1">
-                <p dir="auto" className="text-[15px] font-bold leading-7 text-neutral-900">
+                <p
+                  dir="auto"
+                  className="text-[15px] font-bold leading-7 text-neutral-900"
+                >
                   {pub.title}
                 </p>
                 <p dir="auto" className="text-xs text-neutral-500">
@@ -167,12 +230,36 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
                   {pub.doi && <span dir="ltr"> · DOI: {pub.doi}</span>}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-neutral-600">{VENUE_LABELS[pub.venueType]}</span>
-                  {pub.openAccess && <span className="rounded-full bg-secondary-50 px-2.5 py-0.5 text-secondary-700">دسترسی آزاد</span>}
+                  <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-neutral-600">
+                    {VENUE_LABELS[pub.venueType]}
+                  </span>
+                  {pub.openAccess && (
+                    <span className="rounded-full bg-secondary-50 px-2.5 py-0.5 text-secondary-700">
+                      دسترسی آزاد
+                    </span>
+                  )}
                   {pub.citationsCount != null && (
-                    <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-neutral-600">{faGroup.format(pub.citationsCount)} ارجاع</span>
+                    <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-neutral-600">
+                      {faGroup.format(pub.citationsCount)} ارجاع
+                    </span>
+                  )}
+                  {pub.approval && (
+                    <ApprovalBadge
+                      approval={pub.approval}
+                      isLive={pub.isLive}
+                    />
                   )}
                 </div>
+                {pub.approval?.reviewNote && (
+                  <p className="mt-2 text-[11px] leading-6 text-amber-800">
+                    توضیح بازبین: {pub.approval.reviewNote}
+                  </p>
+                )}
+                {pub.approval && pub.isLive && (
+                  <p className="mt-1 text-[11px] text-neutral-500">
+                    نسخه‌ی قبلی مقاله تا تأیید در سایت می‌ماند.
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-start gap-1">
                 <button
@@ -212,14 +299,29 @@ export default function PublicationsView({ result, years, filters, ownerName }) 
       )}
 
       {totalPages > 1 && (
-        <nav aria-label="صفحه‌بندی" className="flex items-center justify-center gap-3 text-sm">
-          <Button type="button" variant="outlined" size="sm" disabled={result.page <= 1} onClick={() => updateUrl({ page: result.page - 1 })}>
+        <nav
+          aria-label="صفحه‌بندی"
+          className="flex items-center justify-center gap-3 text-sm"
+        >
+          <Button
+            type="button"
+            variant="outlined"
+            size="sm"
+            disabled={result.page <= 1}
+            onClick={() => updateUrl({ page: result.page - 1 })}
+          >
             قبلی
           </Button>
           <span className="text-xs text-neutral-500">
             صفحه‌ی {fa.format(result.page)} از {fa.format(totalPages)}
           </span>
-          <Button type="button" variant="outlined" size="sm" disabled={result.page >= totalPages} onClick={() => updateUrl({ page: result.page + 1 })}>
+          <Button
+            type="button"
+            variant="outlined"
+            size="sm"
+            disabled={result.page >= totalPages}
+            onClick={() => updateUrl({ page: result.page + 1 })}
+          >
             بعدی
           </Button>
         </nav>

@@ -2,7 +2,7 @@ const owner = "Alireza Rezaei";
 const base = {
   titleEn: null, volume: null, issue: null, pages: null, url: null, abstract: null,
   openAccess: false, fileId: null, status: "published", deletedAt: null,
-  createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",
+  createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z",  live: true, proposal: null,
 };
 const authors = [{ name: owner, isOwner: true }];
 

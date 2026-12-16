@@ -49,3 +49,6 @@ const USERS = {
 export function getMockUser(key) {
   return USERS[key] ?? USERS.professor; // پیش‌فرض: استاد
 }
+export function listMockUsers() {
+  return Object.values(USERS);
+}

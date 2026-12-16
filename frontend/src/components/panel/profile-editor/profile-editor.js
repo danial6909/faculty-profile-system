@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { NextIntlClientProvider } from "next-intl";
-import { Palette } from "lucide-react";
-import Button from "@/components/ui/button";
+import { Clock3, History, MessageSquareWarning, Palette, Rocket, Save, Sparkles, XCircle } from "lucide-react";
 import ProfileRenderer from "@/components/profile/profile-renderer";
 import { EditProvider } from "@/components/profile/editing/edit-context";
 import { resolveProfile } from "@/lib/profile/resolve";
@@ -15,34 +14,67 @@ import PublishDrawer from "./publish-drawer";
 // پالت محدود (در بک‌اند واقعی از GET /panel/theme/options می‌آید)
 const PALETTE = ["#0F2B48", "#0D9488", "#D97706", "#7A3B3B", "#5A4A8A"];
 
-function Segmented({ label, value, onChange, options }) {
+// کلید دوحالته‌ی داک (روی زمینه‌ی تیره)
+function Seg({ label, value, onChange, options }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-neutral-500">{label}</span>
-      <div className="flex rounded-full border border-neutral-200 bg-white p-1" role="group" aria-label={label}>
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-            className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-              value === o.value ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100"
-            }`}
-          >
-            {o.label}
-          </button>
-        ))}
+    <div role="group" aria-label={label} className="flex rounded-full bg-white/10 p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
+            value === o.value ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-300 hover:text-white"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const Divider = () => <span aria-hidden="true" className="hidden h-6 w-px bg-white/15 sm:block" />;
+
+const dockBtn =
+  "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40";
+
+  const REQUEST_STYLE = {
+  pending_approval: { icon: Clock3, cls: "border-primary-200 bg-primary-50 text-primary-900", title: "در انتظار تأیید مدیر" },
+  changes_requested: { icon: MessageSquareWarning, cls: "border-amber-300 bg-amber-50 text-amber-900", title: "مدیر درخواست اصلاح داده است" },
+  rejected: { icon: XCircle, cls: "border-red-300 bg-red-50 text-red-900", title: "درخواست رد شده است" },
+};
+
+function RequestBanner({ request }) {
+  const style = REQUEST_STYLE[request.status];
+  if (!style) return null;
+  const Icon = style.icon;
+  return (
+    <div role="status" className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${style.cls}`}>
+      <Icon className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <div>
+        <p className="font-bold">
+          {style.title} (نسخه‌ی {request.versionNo})
+        </p>
+        {request.reviewNote && <p className="mt-1 text-xs leading-6">توضیح مدیر: {request.reviewNote}</p>}
+        {request.status === "pending_approval" && (
+          <p className="mt-1 text-xs leading-6">تا تأیید، نسخه‌ی فعلی در سایت عمومی باقی می‌ماند. می‌توانی پیش‌نویس را ادامه بدهی.</p>
+        )}
+        {request.status !== "pending_approval" && (
+          <p className="mt-1 text-xs leading-6">پیش‌نویس را اصلاح کن و دوباره ارسال کن.</p>
+        )}
       </div>
     </div>
   );
 }
 
-export default function ProfileEditor({ initial, context, messages, policy, initialVersions }) {
+export default function ProfileEditor({ initial, context, messages, policy, approval, initialVersions }) {
   const [doc, setDoc] = useState(initial.document);
   const [saved, setSaved] = useState({ doc: initial.document, revision: initial.revision });
   const [published, setPublished] = useState({ no: initial.publishedNo, unpublished: initial.hasUnpublishedChanges });
   const [versions, setVersions] = useState(initialVersions);
+    const [request, setRequest] = useState(initial.request);
   const [locale, setLocale] = useState("fa");
   const [mode, setMode] = useState("edit"); // edit | preview
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -63,6 +95,13 @@ export default function ProfileEditor({ initial, context, messages, policy, init
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
+
+  // پیام‌ها بعد از چند ثانیه خودشان می‌روند
+  useEffect(() => {
+    if (!feedback) return;
+    const id = setTimeout(() => setFeedback(null), 4500);
+    return () => clearTimeout(id);
+  }, [feedback]);
 
   // حالت ویرایش: چیزی حذف نمی‌شود. حالت پیش‌نمایش: دقیقاً چیزی که بازدیدکننده می‌بیند.
   const { profile, notes } = useMemo(
@@ -128,10 +167,16 @@ export default function ProfileEditor({ initial, context, messages, policy, init
       const result = await submitProfile(doc, saved.revision, note);
       if (result.revision) setSaved({ doc, revision: result.revision }); // ذخیره‌ی خودکار انجام شده است
       if (result.ok) {
-        setPublished({ no: result.versionNo, unpublished: false });
-        setVersions(result.versions);
+                setVersions(result.versions);
         setDrawer(null);
-        setFeedback({ ok: true, text: `نسخه‌ی ${result.versionNo} منتشر شد.` });
+        if (result.status === "pending_approval") {
+          setRequest({ versionNo: result.versionNo, status: "pending_approval", note: null, reviewNote: null });
+          setFeedback({ ok: true, text: `نسخه‌ی ${result.versionNo} برای تأیید ارسال شد.` });
+        } else {
+          setPublished({ no: result.versionNo, unpublished: false });
+          setRequest(null);
+          setFeedback({ ok: true, text: `نسخه‌ی ${result.versionNo} منتشر شد.` });
+        }
       } else {
         setFeedback({ ok: false, text: result.message });
       }
@@ -161,11 +206,78 @@ export default function ProfileEditor({ initial, context, messages, policy, init
       : `منتشرشده · نسخه‌ی ${published.no}${dirty || published.unpublished ? " · تغییرات منتشرنشده" : ""}`;
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* نوار ابزار: ثابت بالای صفحه */}
-      <div className="sticky top-16 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Segmented
+    <div className="flex flex-col gap-4 pb-28">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-neutral-900">ویرایش پروفایل</h1>
+          <p className="mt-1.5 flex items-center gap-2 text-xs">
+            <span className={published.no == null ? "text-neutral-500" : "text-secondary-700"}>{statusText}</span>
+            {dirty && !isPending && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-700">ذخیره‌نشده</span>}
+          </p>
+        </div>
+        {editing && (
+          <p className="max-w-md text-[11px] leading-6 text-neutral-500">
+            روی هر متن کلیک کن و تایپ کن. کادر نارنجی یعنی در این زبان چیزی نوشته نشده. ماوس را روی بلوک ببر تا ابزارش بیاید.
+          </p>
+        )}
+      </div>
+      {request && <RequestBanner request={request} />}
+      {!editing && notes.length > 0 && (
+        <details open className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
+          <summary className="cursor-pointer font-semibold">
+            {notes.length} مورد در این زبان نمایش داده نمی‌شود (ترجمه ندارد)
+          </summary>
+          <ul className="mt-2 list-disc space-y-1 ps-5">
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {/* خود صفحه‌ی پروفایل؛ در حالت ویرایش همه‌چیزش قابل‌کلیک است.
+          هدر پنل دیگر نمی‌چسبد، پس تب‌ها فقط کمی از بالای صفحه فاصله می‌گیرند. */}
+      <div
+        dir={dir}
+        lang={locale}
+        data-profile-root=""
+        data-editing={editing ? "" : undefined}
+        style={{ "--tabs-top": "1rem" }}
+        className="overflow-clip rounded-3xl border border-neutral-200 bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_50px_-30px_rgba(15,23,42,0.25)]"
+        onClickCapture={(e) => {
+          if (e.target.closest("a")) e.preventDefault(); // از پنل بیرون نرو
+        }}
+      >
+        <NextIntlClientProvider locale={locale} messages={messages[locale]} timeZone="Asia/Tehran">
+          {editing ? (
+            <EditProvider value={editApi}>
+              <ProfileRenderer profile={profile} />
+            </EditProvider>
+          ) : (
+            <ProfileRenderer profile={profile} />
+          )}
+        </NextIntlClientProvider>
+      </div>
+
+      {/* پیام‌ها: بالای داک */}
+      {feedback && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-3 lg:ps-[18rem] lg:pe-4">
+          <p
+            role="status"
+            className={`pointer-events-auto rounded-full px-5 py-2.5 text-sm font-medium shadow-xl ${
+              feedback.ok ? "bg-secondary-700 text-white" : "bg-red-600 text-white"
+            }`}
+          >
+            {feedback.text}
+          </p>
+        </div>
+      )}
+
+      {/* داک شناور ویرایشگر: تیره تا هرگز با کارت‌های سفید زیرش قاطی نشود.
+          lg:ps-[18rem] = عرض ساید‌بار + فاصله‌ها، تا داک وسط ناحیه‌ی محتوا باشد. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-3 lg:ps-[18rem] lg:pe-4">
+        <div className="rise pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-2 rounded-3xl border border-white/10 bg-zinc-900/90 p-2 text-white shadow-[0_24px_60px_-12px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+          <Seg
             label="زبان محتوا"
             value={locale}
             onChange={setLocale}
@@ -174,28 +286,29 @@ export default function ProfileEditor({ initial, context, messages, policy, init
               { value: "en", label: "English" },
             ]}
           />
-          <Segmented
+          <Seg
             label="نمایش"
             value={mode}
             onChange={setMode}
             options={[
               { value: "edit", label: "ویرایش" },
-              { value: "preview", label: "پیش‌نمایش نهایی" },
+              { value: "preview", label: "پیش‌نمایش" },
             ]}
           />
+
           <div className="relative">
             <button
               type="button"
               onClick={() => setPaletteOpen((o) => !o)}
-              className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-600 hover:bg-neutral-50"
+              className={`${dockBtn} text-zinc-200 hover:bg-white/10`}
               aria-expanded={paletteOpen}
+              aria-label="رنگ صفحه"
             >
-              <Palette className="size-3.5" />
-              رنگ صفحه
-              <span className="size-3.5 rounded-full" style={{ backgroundColor: doc.theme.primaryColor }} />
+              <Palette className="size-4" aria-hidden="true" />
+              <span className="size-3.5 rounded-full ring-1 ring-white/40" style={{ backgroundColor: doc.theme.primaryColor }} />
             </button>
             {paletteOpen && (
-              <div className="absolute start-0 top-full z-30 mt-2 flex gap-2 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
+              <div className="absolute bottom-full start-0 mb-3 flex gap-2 rounded-2xl border border-neutral-200 bg-white p-3 shadow-xl">
                 {PALETTE.map((color) => (
                   <button
                     key={color}
@@ -215,80 +328,42 @@ export default function ProfileEditor({ initial, context, messages, policy, init
               </div>
             )}
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <span className={`text-xs ${published.no == null ? "text-neutral-500" : "text-secondary-700"}`}>{statusText}</span>
-          <button
-            type="button"
-            onClick={() => setDrawer("completion")}
-            className="flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
-          >
+          <Divider />
+
+          <button type="button" onClick={() => setDrawer("completion")} className={`${dockBtn} text-zinc-200 hover:bg-white/10`}>
+            <Sparkles className="size-4 text-secondary-300" aria-hidden="true" />
             تکمیل {completion.percent}٪
           </button>
-          <button
-            type="button"
-            onClick={() => setDrawer("history")}
-            className="rounded-full px-3 py-1.5 text-xs text-neutral-600 hover:bg-neutral-100"
-          >
+          <button type="button" onClick={() => setDrawer("history")} className={`${dockBtn} text-zinc-300 hover:bg-white/10`}>
+            <History className="size-4" aria-hidden="true" />
             تاریخچه
           </button>
-          {feedback && (
-            <p role="status" className={`text-xs ${feedback.ok ? "text-secondary-700" : "text-red-600"}`}>
-              {feedback.text}
-            </p>
-          )}
-          {dirty && !isPending && <span className="text-xs text-amber-700">تغییرات ذخیره‌نشده</span>}
-          <Button type="button" variant="outlined" onClick={handleSave} disabled={!dirty || isPending}>
-            {isPending ? "..." : "ذخیره‌ی پیش‌نویس"}
-          </Button>
-          <Button type="button" onClick={() => setDrawer("publish")} disabled={isPending}>
-            انتشار…
-          </Button>
+
+          <Divider />
+
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!dirty || isPending}
+            className={`${dockBtn} relative border border-white/20 text-white hover:bg-white/10`}
+          >
+            <Save className="size-4" aria-hidden="true" />
+            {isPending ? "..." : "ذخیره"}
+            {dirty && !isPending && (
+              <span className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-amber-400 ring-2 ring-zinc-900" aria-label="تغییرات ذخیره‌نشده" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawer("publish")}
+            disabled={isPending}
+            className={`${dockBtn} bg-secondary-300 font-bold text-zinc-950 shadow-md hover:bg-secondary-200`}
+          >
+            <Rocket className="size-4" aria-hidden="true" />
+                       {approval.requireApproval ? "ارسال برای تأیید" : "انتشار…"}
+          </button>
         </div>
-      </div>
-
-      {editing ? (
-        <p className="text-xs leading-6 text-neutral-500">
-          روی هر متن کلیک کن و تایپ کن. کادر نارنجی یعنی در این زبان هنوز چیزی نوشته نشده. ماوس را روی یک بلوک ببر تا ابزار
-          جابه‌جایی و حذف بیاید؛ از «+ منو جدید» و «+ افزودن بلوک» برای ساختن بخش تازه استفاده کن.
-        </p>
-      ) : (
-        notes.length > 0 && (
-          <details open className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
-            <summary className="cursor-pointer font-semibold">
-              {notes.length} مورد در این زبان نمایش داده نمی‌شود (ترجمه ندارد)
-            </summary>
-            <ul className="mt-2 list-disc space-y-1 ps-5">
-              {notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          </details>
-        )
-      )}
-
-      {/* خود صفحه‌ی پروفایل؛ در حالت ویرایش همه‌چیزش قابل‌کلیک است */}
-      <div
-        dir={dir}
-        lang={locale}
-        data-profile-root=""
-        data-editing={editing ? "" : undefined}
-        style={{ "--tabs-top": "9.5rem" }}
-        className="overflow-clip rounded-2xl border border-neutral-300 bg-surface"
-        onClickCapture={(e) => {
-          if (e.target.closest("a")) e.preventDefault(); // از پنل بیرون نرو
-        }}
-      >
-        <NextIntlClientProvider locale={locale} messages={messages[locale]} timeZone="Asia/Tehran">
-          {editing ? (
-            <EditProvider value={editApi}>
-              <ProfileRenderer profile={profile} />
-            </EditProvider>
-          ) : (
-            <ProfileRenderer profile={profile} />
-          )}
-        </NextIntlClientProvider>
       </div>
 
       <PublishDrawer
@@ -305,6 +380,7 @@ export default function ProfileEditor({ initial, context, messages, policy, init
         onSubmit={handleSubmit}
         onRestore={handleRestore}
         onGoTo={goTo}
+        needsApproval={approval.requireApproval}
       />
     </div>
   );

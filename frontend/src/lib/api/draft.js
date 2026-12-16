@@ -1,7 +1,8 @@
 import { createMockDocument, getMockContext } from "./mock/draft";
-import { getLanguagePolicy } from "./settings";
-import { reviewDocument } from "@/lib/profile/validate";
+import { getApprovalPolicy, getLanguagePolicy } from "./settings";
 import { listPublicationsForProfile } from "./publications";
+import { reviewDocument } from "@/lib/profile/validate";
+import { notifyReviewers } from "./notifications";
 
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
 const real = () => {
@@ -17,8 +18,19 @@ const store = (globalThis.__mockProfileStore ??= {
   published: null, // { versionNo, document }
 });
 
+// فقط برای ماژول review (Mock)
+export const mockStore = () => store;
+
 const sameDoc = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const hasUnpublished = () => !store.published || !sameDoc(store.document, store.published.document);
+const OPEN = ["pending_approval", "changes_requested", "rejected"];
+
+// آخرین درخواستِ باز (در انتظار، نیازمند اصلاح یا ردشده) که از نسخه‌ی منتشرشده جدیدتر است
+function latestRequest() {
+  const v = [...store.versions].reverse().find((x) => OPEN.includes(x.status));
+  if (!v || v.versionNo <= (store.published?.versionNo ?? 0)) return null;
+  return { versionNo: v.versionNo, status: v.status, note: v.note, reviewNote: v.reviewNote ?? null };
+}
 
 /** قرارداد: GET /panel/profile/draft */
 export async function getDraft() {
@@ -28,6 +40,7 @@ export async function getDraft() {
     document: store.document,
     publishedNo: store.published?.versionNo ?? null,
     hasUnpublishedChanges: hasUnpublished(),
+    request: latestRequest(),
   });
 }
 
@@ -46,26 +59,42 @@ export async function saveDraft(document, revision) {
 
 /**
  * قرارداد: POST /panel/profile/draft/submit
- * اعتبارسنجی بر اساس سیاست زبان اینجا (سمت «سرور») هم انجام می‌شود، نه فقط در مرورگر.
+ * اعتبارسنجی بر اساس سیاست زبان اینجا (سمت «سرور») هم انجام می‌شود. سیاست تأیید تعیین می‌کند
+ * نتیجه «منتشر شد» باشد یا «در انتظار تأیید».
  */
 export async function submitDraft(note) {
   if (!USE_MOCKS) return real();
-  const [policy, ctx] = await Promise.all([getLanguagePolicy(), getProfessorContext()]);
+  const [policy, approval, ctx] = await Promise.all([getLanguagePolicy(), getApprovalPolicy(), getProfessorContext()]);
   const { blocking } = reviewDocument(store.document, ctx, policy);
   if (blocking.length > 0) return { ok: false, issues: blocking };
 
   store.seq += 1;
-  for (const v of store.versions) if (v.status === "published") v.status = "superseded";
   const version = {
     versionId: `v${store.seq}`,
     versionNo: store.seq,
-    status: "published", // تأیید مدیر در مرحله‌ی بعد؛ فعلاً انتشار مستقیم
     createdAt: new Date().toISOString(),
     createdBy: "شما",
     note: note?.trim() || null,
+    reviewNote: null,
     document: structuredClone(store.document),
   };
-  store.versions.push(version);
+
+  // هر درخواست باز قبلی با این ارسال جدید جایگزین می‌شود
+  for (const v of store.versions) if (OPEN.includes(v.status)) v.status = "superseded";
+
+  if (approval.requireApproval) {
+    store.versions.push({ ...version, status: "pending_approval" });
+    notifyReviewers({
+      type: "review_requested",
+      title: "درخواست جدید برای بازبینی",
+      body: `${version.document.identity.fullName.fa} تغییرات پروفایل را برای تأیید ارسال کرد.`,
+      link: `/panel/review/${version.versionId}`,
+    });
+    return { ok: true, status: "pending_approval", versionNo: version.versionNo };
+  }
+
+  for (const v of store.versions) if (v.status === "published") v.status = "superseded";
+  store.versions.push({ ...version, status: "published" });
   store.published = { versionNo: version.versionNo, document: structuredClone(store.document) };
   return { ok: true, status: "published", versionNo: version.versionNo };
 }
@@ -92,7 +121,6 @@ export async function getPublishedDocument(slug) {
   if (slug !== getMockContext().slug) return null;
   return store.published ? structuredClone(store.published.document) : null;
 }
-
 
 /** داده‌ی فقط‌خواندنی استاد: دانشکده، رتبه و مقالات. آمار از جدول انتشارات محاسبه می‌شود (قرارداد) */
 export async function getProfessorContext() {

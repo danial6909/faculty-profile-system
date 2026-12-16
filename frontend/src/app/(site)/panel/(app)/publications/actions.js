@@ -33,7 +33,9 @@ export async function savePublication(id, values) {
 
   const result = id ? await updatePublication(String(id), values) : await createPublication(values, await ownerName());
   if (result.ok) refresh();
-  return result.ok ? { ok: true } : { ok: false, errors: result.errors ?? {}, message: result.message };
+    return result.ok
+    ? { ok: true, pending: Boolean(result.pending) }
+    : { ok: false, errors: result.errors ?? {}, message: result.message };
 }
 
 export async function removePublication(id) {
