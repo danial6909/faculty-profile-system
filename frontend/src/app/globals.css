@@ -386,4 +386,3 @@ div.editable:empty {
   0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--b) 55%, transparent); background-color: color-mix(in oklab, var(--b) 10%, transparent); }
   100% { box-shadow: 0 0 0 18px transparent; background-color: transparent; }
 }
-.focus-flash { animation: prof-flash 1.8s ease-out; border-radius: 16px; }

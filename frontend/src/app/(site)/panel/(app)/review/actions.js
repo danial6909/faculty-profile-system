@@ -11,9 +11,6 @@ export async function decideReview(versionId, decision, note) {
   if (!me || !can(me, "profile.approve")) return { ok: false, message: "شما اجازه‌ی بازبینی ندارید." };
 
   const result = await decideRequest(me, String(versionId), String(decision), note);
-  if (result.ok) {
-    revalidatePath("/panel/review");
-    revalidatePath("/panel/profile");
-  }
+  if (result.ok) revalidatePath("/panel", "layout"); // زنگ اعلان، فهرست، داشبورد و پروفایل
   return result;
 }

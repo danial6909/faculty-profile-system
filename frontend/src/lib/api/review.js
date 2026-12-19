@@ -1,7 +1,12 @@
 import { getMockContext } from "./mock/draft";
 import { mockStore } from "./draft";
-import { notifyProfessor } from "./notifications";
-import { decidePublication, getPublicationRequest, listPendingPublications } from "./publications";
+import { notifyProfessor, resolveNotifications } from "./notifications";
+import {
+  decidePublication,
+  getPublicationRequest,
+  listPendingPublications,
+} from "./publications";
+import { logProfessorEvent } from "./audit";
 import { canIn } from "@/lib/permissions";
 import { diffDocuments } from "@/lib/profile/diff";
 import { diffPublication } from "@/lib/publications/diff";
@@ -16,7 +21,10 @@ const isPublicationId = (id) => String(id).startsWith("pub_");
 // کنترل دسترسی در «سرور»: مدیر فقط درخواست‌های محدوده‌ی خودش را می‌بیند
 function allowed(me) {
   const ctx = getMockContext();
-  return canIn(me, "profile.approve", { facultyId: ctx.faculty.id, departmentId: ctx.department.id });
+  return canIn(me, "profile.approve", {
+    facultyId: ctx.faculty.id,
+    departmentId: ctx.department.id,
+  });
 }
 
 function professorInfo() {
@@ -38,7 +46,10 @@ function describeProfile(v) {
     submittedAt: v.createdAt,
     note: v.note,
     reviewNote: v.reviewNote ?? null,
-    professor: { ...professorInfo(), fullName: v.document.identity.fullName.fa },
+    professor: {
+      ...professorInfo(),
+      fullName: v.document.identity.fullName.fa,
+    },
   };
 }
 
@@ -68,7 +79,9 @@ export async function listReviewRequests(me) {
     changesCount: diffPublication(p.before, p.after).length,
   }));
 
-  return [...profiles, ...publications].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  return [...profiles, ...publications].sort((a, b) =>
+    b.submittedAt.localeCompare(a.submittedAt),
+  );
 }
 
 /** قرارداد: GET /review/requests/{id} ← نسخه + changes */
@@ -109,7 +122,18 @@ export async function getReviewRequest(me, id) {
   };
 }
 
-const NEXT_STATUS = { approve: "published", changes: "changes_requested", reject: "rejected" };
+// متن «فعالیت‌های اخیر»: جمله‌ی کامل بعد از نام بازبین
+const LOG_TEXT = {
+  approve: (what) => `${what} را تأیید کرد`,
+  changes: (what) => `برای ${what} درخواست اصلاح ثبت کرد`,
+  reject: (what) => `${what} را رد کرد`,
+};
+
+const NEXT_STATUS = {
+  approve: "published",
+  changes: "changes_requested",
+  reject: "rejected",
+};
 
 const NOTIFY = {
   approve: (v) => ({
@@ -118,8 +142,18 @@ const NOTIFY = {
     body: `نسخه‌ی ${v.versionNo} اکنون در سایت عمومی نمایش داده می‌شود.`,
     link: "/panel/profile",
   }),
-  changes: (v, text) => ({ type: "review_changes", title: "مدیر درخواست اصلاح داده است", body: text, link: "/panel/profile" }),
-  reject: (v, text) => ({ type: "review_rejected", title: "درخواست شما رد شد", body: text, link: "/panel/profile" }),
+  changes: (v, text) => ({
+    type: "review_changes",
+    title: "مدیر درخواست اصلاح داده است",
+    body: text,
+    link: "/panel/profile",
+  }),
+  reject: (v, text) => ({
+    type: "review_rejected",
+    title: "درخواست شما رد شد",
+    body: text,
+    link: "/panel/profile",
+  }),
 };
 
 /** قرارداد: POST /review/requests/{id}/approve | reject | request-changes */
@@ -130,15 +164,32 @@ export async function decideRequest(me, id, decision, note) {
 
   const text = String(note ?? "").trim().slice(0, 1000);
   if (decision !== "approve" && !text) {
-    return { ok: false, message: decision === "reject" ? "دلیل رد الزامی است." : "توضیح اصلاح الزامی است." };
+    return {
+      ok: false,
+      message: decision === "reject" ? "دلیل رد الزامی است." : "توضیح اصلاح الزامی است.",
+    };
   }
 
-  if (isPublicationId(id)) return decidePublication(id, decision, text);
+  // درخواست مقاله
+  if (isPublicationId(id)) {
+    const result = decidePublication(id, decision, text);
+    if (result.ok) {
+      logProfessorEvent({
+        actor: me.displayName,
+        text: LOG_TEXT[decision](`مقاله‌ی ${professorInfo().fullName}`),
+      });
+      resolveNotifications(`/panel/review/${id}`); // اعلان «درخواست جدید» برای همه‌ی بازبین‌ها بسته می‌شود
+    }
+    return result;
+  }
 
+  // درخواست پروفایل
   const store = mockStore();
   const v = store.versions.find((x) => x.versionId === id);
   if (!v) return { ok: false, message: "درخواست پیدا نشد." };
-  if (v.status !== "pending_approval") return { ok: false, message: "این درخواست دیگر در انتظار بررسی نیست." };
+  if (v.status !== "pending_approval") {
+    return { ok: false, message: "این درخواست دیگر در انتظار بررسی نیست." };
+  }
 
   v.reviewNote = text || null;
   v.reviewedBy = me.displayName;
@@ -146,9 +197,17 @@ export async function decideRequest(me, id, decision, note) {
   v.status = NEXT_STATUS[decision];
 
   if (decision === "approve") {
-    for (const x of store.versions) if (x.status === "published" && x !== v) x.status = "superseded";
+    for (const x of store.versions) {
+      if (x.status === "published" && x !== v) x.status = "superseded";
+    }
     store.published = { versionNo: v.versionNo, document: structuredClone(v.document) };
   }
+
+  logProfessorEvent({
+    actor: me.displayName,
+    text: LOG_TEXT[decision](`پروفایل ${professorInfo().fullName}`),
+  });
+  resolveNotifications(`/panel/review/${id}`);
   notifyProfessor(NOTIFY[decision](v, text));
   return { ok: true };
 }

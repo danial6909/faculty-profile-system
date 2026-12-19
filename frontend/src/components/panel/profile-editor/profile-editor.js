@@ -69,17 +69,17 @@ function RequestBanner({ request }) {
   );
 }
 
-export default function ProfileEditor({ initial, context, messages, policy, approval, initialVersions }) {
+export default function ProfileEditor({ initial, context, messages, policy, approval, initialVersions, initialFocus }) {
   const [doc, setDoc] = useState(initial.document);
   const [saved, setSaved] = useState({ doc: initial.document, revision: initial.revision });
   const [published, setPublished] = useState({ no: initial.publishedNo, unpublished: initial.hasUnpublishedChanges });
   const [versions, setVersions] = useState(initialVersions);
     const [request, setRequest] = useState(initial.request);
-  const [locale, setLocale] = useState("fa");
+    const [locale, setLocale] = useState(initialFocus?.locale ?? "fa");
   const [mode, setMode] = useState("edit"); // edit | preview
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawer, setDrawer] = useState(null); // null | "publish" | "completion" | "history"
-  const [focus, setFocus] = useState(null);
+    const [focus, setFocus] = useState(initialFocus ? { ...initialFocus, nonce: 1 } : null);
   const [feedback, setFeedback] = useState(null);
   const [isPending, startTransition] = useTransition();
 

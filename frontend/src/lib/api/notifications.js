@@ -70,3 +70,10 @@ export function retractNotifications(link) {
   if (!USE_MOCKS) return;
   store.items = store.items.filter((n) => n.link !== link);
 }
+
+// وقتی درخواستی رسیدگی یا جایگزین شد، اعلان «درخواست جدید» آن برای همه‌ی بازبین‌ها خوانده‌شده می‌شود
+export function resolveNotifications(link) {
+  if (!USE_MOCKS) return;
+  const now = new Date().toISOString();
+  for (const n of store.items) if (n.link === link && !n.readAt) n.readAt = now;
+}

@@ -2,7 +2,9 @@ import { createMockDocument, getMockContext } from "./mock/draft";
 import { getApprovalPolicy, getLanguagePolicy } from "./settings";
 import { listPublicationsForProfile } from "./publications";
 import { reviewDocument } from "@/lib/profile/validate";
-import { notifyReviewers } from "./notifications";
+import { notifyReviewers, resolveNotifications } from "./notifications";
+import { logProfessorEvent } from "./audit";
+
 
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
 const real = () => {
@@ -80,10 +82,15 @@ export async function submitDraft(note) {
   };
 
   // هر درخواست باز قبلی با این ارسال جدید جایگزین می‌شود
-  for (const v of store.versions) if (OPEN.includes(v.status)) v.status = "superseded";
+    for (const v of store.versions) {
+    if (!OPEN.includes(v.status)) continue;
+    if (v.status === "pending_approval") resolveNotifications(`/panel/review/${v.versionId}`);
+    v.status = "superseded";
+  }
 
   if (approval.requireApproval) {
     store.versions.push({ ...version, status: "pending_approval" });
+     logProfessorEvent({ actor: version.document.identity.fullName.fa, text: "تغییرات پروفایل را برای تأیید ارسال کرد" });
     notifyReviewers({
       type: "review_requested",
       title: "درخواست جدید برای بازبینی",
