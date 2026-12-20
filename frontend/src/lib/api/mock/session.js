@@ -1,4 +1,8 @@
-const FACULTY = { type: "FACULTY", id: "computerEngineering", name: "دانشکده مهندسی کامپیوتر" };
+const FACULTY = {
+  type: "FACULTY",
+  id: "computerEngineering",
+  name: "دانشکده مهندسی کامپیوتر",
+};
 const GLOBAL = { type: "GLOBAL" };
 
 const USERS = {
@@ -26,6 +30,7 @@ const USERS = {
     permissions: [
       { code: "profile.approve", scope: FACULTY },
       { code: "professor.view", scope: FACULTY },
+      { code: "structure.department.manage", scope: FACULTY },
     ],
   },
   admin: {
@@ -39,7 +44,8 @@ const USERS = {
     permissions: [
       "profile.approve",
       "professor.view",
-      "org.manage",
+      "structure.faculty.manage",
+      "structure.department.manage",
       "role.manage",
       "settings.manage",
     ].map((code) => ({ code, scope: GLOBAL })),
