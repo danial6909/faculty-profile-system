@@ -31,6 +31,7 @@ const USERS = {
       { code: "profile.approve", scope: FACULTY },
       { code: "professor.view", scope: FACULTY },
       { code: "structure.department.manage", scope: FACULTY },
+            { code: "professor.manage", scope: FACULTY },
     ],
   },
   admin: {
@@ -44,6 +45,7 @@ const USERS = {
     permissions: [
       "profile.approve",
       "professor.view",
+      "professor.manage",
       "structure.faculty.manage",
       "structure.department.manage",
       "role.manage",

@@ -1,5 +1,5 @@
 import { professors, formatNumber } from "@/lib/mock-professors";
-
+import { getProfAdminStore } from "./professors-admin";
 // نرمال‌سازی فارسی (کاری که بک‌اند واقعی هم باید بکند):
 // ي→ی، ك→ک، حذف نیم‌فاصله، تبدیل ارقام فارسی/عربی به لاتین، حروف کوچک
 function normalize(text) {
@@ -48,7 +48,10 @@ export function listProfessorsMock(params, t) {
     pageSize = 6,
   } = params;
 
-  let list = professors.map((p) => ({ raw: p, card: toCard(p, locale, t) }));
+   const { inactive } = getProfAdminStore();
+  let list = professors
+    .filter((p) => !inactive[p.slug]) // استاد غیرفعال در سایت عمومی نمایش داده نمی‌شود
+    .map((p) => ({ raw: p, card: toCard(p, locale, t) }));
 
   const needle = normalize(q);
   if (needle) {

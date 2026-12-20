@@ -3,7 +3,9 @@ import { getTranslations } from "next-intl/server";
 import { getPublicProfileMock, listSitemapEntriesMock } from "./mock/profile";
 import { getPublishedDocument, getProfessorContext } from "./draft";
 import { resolveProfile } from "@/lib/profile/resolve";
+import { getProfAdminStore } from "./mock/professors-admin";
 
+const isInactive = (slug) => Boolean(getProfAdminStore().inactive[slug]);
 const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://profile.example.ac.ir";
 
@@ -56,8 +58,8 @@ async function buildFromPublished(slug, locale) {
  */
 export const getPublicProfile = cache(async (slug, locale = "fa") => {
   if (USE_MOCKS) {
+    if (isInactive(slug)) return null; // صفحه‌ی استاد غیرفعال ۴۰۴ می‌شود
     const fromPublished = await buildFromPublished(slug, locale);
-    if (fromPublished) return fromPublished;
 
     const tr = await getProfileTranslators(locale);
     return getPublicProfileMock(slug, locale, tr);
@@ -67,6 +69,9 @@ export const getPublicProfile = cache(async (slug, locale = "fa") => {
 
 /** فهرست استادهای قابل ثبت در sitemap (GET /public/sitemap-entries) */
 export async function getSitemapEntries() {
-  if (USE_MOCKS) return listSitemapEntriesMock();
+  if (USE_MOCKS) {
+    const entries = await listSitemapEntriesMock();
+    return entries.filter((p) => !isInactive(p.slug)); // موتورهای جستجو صفحه‌ی غیرفعال را نمی‌بینند
+  }
   throw new Error("API واقعی هنوز وصل نشده است.");
 }
