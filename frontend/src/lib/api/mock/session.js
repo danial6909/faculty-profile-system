@@ -1,11 +1,8 @@
-const FACULTY = {
-  type: "FACULTY",
-  id: "computerEngineering",
-  name: "دانشکده مهندسی کامپیوتر",
-};
-const GLOBAL = { type: "GLOBAL" };
+import { getRoleStore, permissionsOf } from "./roles";
+import { getOrgStore } from "./org";
+import { PERMISSIONS } from "@/lib/permissions-registry";
 
-const USERS = {
+const BASE = {
   professor: {
     id: "u-prof",
     displayName: "دکتر علیرضا رضایی",
@@ -13,11 +10,6 @@ const USERS = {
     locale: "fa",
     csrfToken: "mock-csrf",
     professorId: "a-rezaei",
-    roles: [{ id: "r-prof", name: "استاد", scope: { type: "SELF" } }],
-    permissions: [
-      { code: "profile.update.own", scope: { type: "SELF" } },
-      { code: "publications.manage.own", scope: { type: "SELF" } },
-    ],
   },
   dean: {
     id: "u-dean",
@@ -26,13 +18,6 @@ const USERS = {
     locale: "fa",
     csrfToken: "mock-csrf",
     professorId: null,
-    roles: [{ id: "r-dean", name: "مدیر دانشکده", scope: FACULTY }],
-    permissions: [
-      { code: "profile.approve", scope: FACULTY },
-      { code: "professor.view", scope: FACULTY },
-      { code: "structure.department.manage", scope: FACULTY },
-            { code: "professor.manage", scope: FACULTY },
-    ],
   },
   admin: {
     id: "u-admin",
@@ -41,22 +26,39 @@ const USERS = {
     locale: "fa",
     csrfToken: "mock-csrf",
     professorId: null,
-    roles: [{ id: "r-admin", name: "مدیر کل سامانه", scope: GLOBAL }],
-    permissions: [
-      "profile.approve",
-      "professor.view",
-      "professor.manage",
-      "structure.faculty.manage",
-      "structure.department.manage",
-      "role.manage",
-      "settings.manage",
-    ].map((code) => ({ code, scope: GLOBAL })),
   },
 };
 
+// نام محدوده برای نمایش (مثلاً «دانشکده مهندسی کامپیوتر»)
+function withName(scope) {
+  if (scope.type !== "FACULTY") return scope;
+  const faculty = getOrgStore().faculties.find((f) => f.id === scope.id);
+  return { ...scope, name: faculty?.name.fa ?? scope.id };
+}
+
+// دسترسی کاربر = برای هر تخصیص: permissionهای نقش، به‌شرط آنکه با نوع محدوده بخوانند
+function build(user) {
+  const { roles, assignments } = getRoleStore();
+  const mine = assignments.filter((a) => a.userId === user.id);
+
+  const permissions = [];
+  const userRoles = [];
+  for (const a of mine) {
+    const role = roles.find((r) => r.id === a.roleId);
+    if (!role) continue;
+    const scope = withName(a.scope);
+    userRoles.push({ id: role.id, name: role.name, scope });
+    for (const code of permissionsOf(role)) {
+      if (!PERMISSIONS[code]?.scopeTypes.includes(a.scope.type)) continue; // دفاع دوم
+      permissions.push({ code, scope });
+    }
+  }
+  return { ...user, roles: userRoles, permissions };
+}
+
 export function getMockUser(key) {
-  return USERS[key] ?? USERS.professor; // پیش‌فرض: استاد
+  return build(BASE[key] ?? BASE.professor); // پیش‌فرض: استاد
 }
 export function listMockUsers() {
-  return Object.values(USERS);
+  return Object.values(BASE).map(build);
 }
