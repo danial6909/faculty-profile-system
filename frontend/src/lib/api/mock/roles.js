@@ -8,7 +8,8 @@ export function getRoleStore() {
       {
         id: "r-prof",
         name: "استاد",
-        description: "دسترسی‌های پایه‌ی هر عضو هیئت علمی به پروفایل و مقالات خودش.",
+        description:
+          "دسترسی‌های پایه‌ی هر عضو هیئت علمی به پروفایل و مقالات خودش.",
         system: true,
         locked: false,
         scopeTypes: ["SELF"],
@@ -17,16 +18,23 @@ export function getRoleStore() {
       {
         id: "r-dean",
         name: "مدیر دانشکده",
-        description: "بازبینی تغییرات و مدیریت اساتید و گروه‌های دانشکده‌ی خود.",
+        description:
+          "بازبینی تغییرات و مدیریت اساتید و گروه‌های دانشکده‌ی خود.",
         system: true,
         locked: false,
         scopeTypes: ["FACULTY"],
-        permissions: ["profile.approve", "professor.view", "professor.manage", "structure.department.manage"],
+        permissions: [
+          "profile.approve",
+          "professor.view",
+          "professor.manage",
+          "structure.department.manage",
+        ],
       },
       {
         id: "r-admin",
         name: "مدیر کل سامانه",
-        description: "دسترسی کامل. این نقش قفل است تا هیچ‌وقت سیستم بی‌مدیر نشود.",
+        description:
+          "دسترسی کامل. این نقش قفل است تا هیچ‌وقت سیستم بی‌مدیر نشود.",
         system: true,
         locked: true,
         scopeTypes: ["GLOBAL"],
@@ -36,10 +44,20 @@ export function getRoleStore() {
     // کاربر + نقش + محدوده
     assignments: [
       { userId: "u-prof", roleId: "r-prof", scope: { type: "SELF" } },
-      { userId: "u-dean", roleId: "r-dean", scope: { type: "FACULTY", id: "computerEngineering" } },
+      {
+        userId: "u-dean",
+        roleId: "r-dean",
+        scope: { type: "FACULTY", id: "computerEngineering" },
+      },
       { userId: "u-admin", roleId: "r-admin", scope: { type: "GLOBAL" } },
+      {
+        userId: "u-dean2",
+        roleId: "r-dean",
+        scope: { type: "FACULTY", id: "electricalEngineering" },
+      },
     ],
   });
 }
 
-export const permissionsOf = (role) => (role.locked ? PERMISSION_CODES : role.permissions);
+export const permissionsOf = (role) =>
+  role.locked ? PERMISSION_CODES : role.permissions;

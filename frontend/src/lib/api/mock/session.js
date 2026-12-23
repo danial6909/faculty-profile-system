@@ -1,6 +1,7 @@
 import { getRoleStore, permissionsOf } from "./roles";
 import { getOrgStore } from "./org";
 import { PERMISSIONS } from "@/lib/permissions-registry";
+import { getUserStore } from "./users";
 
 const BASE = {
   professor: {
@@ -38,6 +39,10 @@ function withName(scope) {
 
 // دسترسی کاربر = برای هر تخصیص: permissionهای نقش، به‌شرط آنکه با نوع محدوده بخوانند
 function build(user) {
+  // کاربر غیرفعال هیچ دسترسی‌ای ندارد
+  const record = getUserStore().users.find((u) => u.id === user.id);
+  if (record && !record.active) return { ...user, roles: [], permissions: [] };
+
   const { roles, assignments } = getRoleStore();
   const mine = assignments.filter((a) => a.userId === user.id);
 
