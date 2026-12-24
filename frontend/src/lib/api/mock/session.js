@@ -2,6 +2,7 @@ import { getRoleStore, permissionsOf } from "./roles";
 import { getOrgStore } from "./org";
 import { PERMISSIONS } from "@/lib/permissions-registry";
 import { getUserStore } from "./users";
+import { getOverrideStore } from "./overrides";
 
 const BASE = {
   professor: {
@@ -58,7 +59,15 @@ function build(user) {
       permissions.push({ code, scope });
     }
   }
-  return { ...user, roles: userRoles, permissions };
+    // استثناهای فردی: سلب بر اعطا غالب است. فقط permissionهای delegable قابل اعطا هستند
+  const overrides = (user.professorId && getOverrideStore().byProfessor[user.professorId]) || {};
+  const final = permissions.filter((p) => overrides[p.code] !== "deny");
+  for (const [code, effect] of Object.entries(overrides)) {
+    if (effect === "grant" && PERMISSIONS[code]?.delegable && !final.some((p) => p.code === code)) {
+      final.push({ code, scope: { type: "SELF" } });
+    }
+  }
+  return { ...user, roles: userRoles, permissions: final };
 }
 
 export function getMockUser(key) {

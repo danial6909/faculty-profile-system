@@ -22,9 +22,23 @@ export const PERMISSION_GROUPS = [
 const ANY = ["GLOBAL", "FACULTY", "DEPARTMENT"];
 
 export const PERMISSIONS = {
-  "profile.update.own": {
-    label: "ویرایش پروفایل خود",
-    hint: "اطلاعات، منوها و بلوک‌ها (در مرحله‌ی c3 به چند دسترسی ریزتر تقسیم می‌شود)",
+  "profile.identity.edit": {
+    label: "ویرایش اطلاعات پایه و ظاهر",
+    hint: "نام، سمت، خلاصه، تصویر، علایق، پذیرش دانشجو و رنگ صفحه",
+    group: "own",
+    scopeTypes: ["SELF"],
+    delegable: true,
+  },
+  "profile.contact.edit": {
+    label: "ویرایش اطلاعات تماس",
+    hint: "ایمیل، تلفن، ساعات حضور و پیوندها",
+    group: "own",
+    scopeTypes: ["SELF"],
+    delegable: true,
+  },
+  "profile.content.edit": {
+    label: "ویرایش منوها و بلوک‌های محتوا",
+    hint: "سوابق، دروس و منوهای اختصاصی",
     group: "own",
     scopeTypes: ["SELF"],
     delegable: true,

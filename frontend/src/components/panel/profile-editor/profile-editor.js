@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import { Clock3, History, MessageSquareWarning, Palette, Rocket, Save, Sparkles, XCircle } from "lucide-react";
 import ProfileRenderer from "@/components/profile/profile-renderer";
 import { EditProvider } from "@/components/profile/editing/edit-context";
 import { resolveProfile } from "@/lib/profile/resolve";
 import { computeCompletion } from "@/lib/profile/completion";
+import { AREAS, changedAreas } from "@/lib/profile/areas";
 import * as ops from "@/lib/profile/doc-ops";
 import { restoreProfileVersion, saveProfileDraft, submitProfile } from "@/app/(site)/panel/(app)/profile/actions";
 import PublishDrawer from "./publish-drawer";
@@ -40,7 +41,7 @@ const Divider = () => <span aria-hidden="true" className="hidden h-6 w-px bg-whi
 const dockBtn =
   "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 
-  const REQUEST_STYLE = {
+const REQUEST_STYLE = {
   pending_approval: { icon: Clock3, cls: "border-primary-200 bg-primary-50 text-primary-900", title: "در انتظار تأیید مدیر" },
   changes_requested: { icon: MessageSquareWarning, cls: "border-amber-300 bg-amber-50 text-amber-900", title: "مدیر درخواست اصلاح داده است" },
   rejected: { icon: XCircle, cls: "border-red-300 bg-red-50 text-red-900", title: "درخواست رد شده است" },
@@ -69,22 +70,36 @@ function RequestBanner({ request }) {
   );
 }
 
-export default function ProfileEditor({ initial, context, messages, policy, approval, initialVersions, initialFocus }) {
+export default function ProfileEditor({
+  initial,
+  context,
+  messages,
+  policy,
+  approval,
+  initialVersions,
+  initialFocus,
+  allowed,
+}) {
   const [doc, setDoc] = useState(initial.document);
   const [saved, setSaved] = useState({ doc: initial.document, revision: initial.revision });
   const [published, setPublished] = useState({ no: initial.publishedNo, unpublished: initial.hasUnpublishedChanges });
   const [versions, setVersions] = useState(initialVersions);
-    const [request, setRequest] = useState(initial.request);
-    const [locale, setLocale] = useState(initialFocus?.locale ?? "fa");
+  const [request, setRequest] = useState(initial.request);
+  const [locale, setLocale] = useState(initialFocus?.locale ?? "fa");
   const [mode, setMode] = useState("edit"); // edit | preview
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawer, setDrawer] = useState(null); // null | "publish" | "completion" | "history"
-    const [focus, setFocus] = useState(initialFocus ? { ...initialFocus, nonce: 1 } : null);
+  const [focus, setFocus] = useState(initialFocus ? { ...initialFocus, nonce: 1 } : null);
   const [feedback, setFeedback] = useState(null);
   const [isPending, startTransition] = useTransition();
 
   const dirty = doc !== saved.doc;
   const editing = mode === "edit";
+
+  // بخش‌هایی که برای این استاد بسته شده‌اند (برای نمایش پیام بالای صفحه)
+  const lockedLabels = Object.entries(AREAS)
+    .filter(([id]) => !allowed[id])
+    .map(([, area]) => area.label);
 
   useEffect(() => {
     if (!dirty) return;
@@ -102,6 +117,21 @@ export default function ProfileEditor({ initial, context, messages, policy, appr
     const id = setTimeout(() => setFeedback(null), 4500);
     return () => clearTimeout(id);
   }, [feedback]);
+
+  // تنها مسیر تغییر سند در حین ویرایش. اگر تغییر به بخشی بخورد که اجازه‌اش نیست،
+  // اعمال نمی‌شود و پیام می‌آید. (اعمال واقعی در سرور است؛ این فقط جلوی گیج‌شدن کاربر را می‌گیرد)
+  const edit = useCallback(
+    (updater) =>
+      setDoc((current) => {
+        const next = updater(current);
+        const blocked = changedAreas(current, next).filter((id) => !allowed[id]);
+        if (blocked.length === 0) return next;
+        const names = blocked.map((id) => AREAS[id].label).join("، ");
+        queueMicrotask(() => setFeedback({ ok: false, text: `ویرایش «${names}» برای شما غیرفعال شده است.` }));
+        return current;
+      }),
+    [allowed],
+  );
 
   // حالت ویرایش: چیزی حذف نمی‌شود. حالت پیش‌نمایش: دقیقاً چیزی که بازدیدکننده می‌بیند.
   const { profile, notes } = useMemo(
@@ -124,27 +154,27 @@ export default function ProfileEditor({ initial, context, messages, policy, appr
     () => ({
       locale,
       focus,
-      setText: (target, text) => setDoc((d) => ops.setLocalizedValue(d, target, locale, text)),
+      setText: (target, text) => edit((d) => ops.setLocalizedValue(d, target, locale, text)),
       addMenu: () => {
         const key = ops.newMenuKey();
-        setDoc((d) => ops.addMenu(d, key));
+        edit((d) => ops.addMenu(d, key));
         return key;
       },
-      deleteMenu: (key) => setDoc((d) => ops.deleteMenu(d, key)),
-      moveMenu: (key, delta) => setDoc((d) => ops.moveMenu(d, key, delta)),
-      addBlock: (scope, type) => setDoc((d) => ops.addBlock(d, scope, type, ops.newBlockId())),
-      deleteBlock: (id) => setDoc((d) => ops.deleteBlock(d, id)),
-      moveBlock: (id, delta) => setDoc((d) => ops.moveBlock(d, id, delta)),
-      setValue: (target, value) => setDoc((d) => ops.setValue(d, target, value)),
-      addItem: (blockId) => setDoc((d) => ops.addListItem(d, blockId)),
-      deleteItem: (blockId, index) => setDoc((d) => ops.deleteListItem(d, blockId, index)),
-      moveItem: (blockId, index, delta) => setDoc((d) => ops.moveListItem(d, blockId, index, delta)),
-      addInterest: (text) => setDoc((d) => ops.addInterest(d, locale, text)),
-      removeInterest: (index) => setDoc((d) => ops.removeInterest(d, locale, index)),
-      setAvatar: ({ mediaId, url }) => setDoc((d) => ops.setAvatar(d, mediaId, url)),
-      removeAvatar: () => setDoc((d) => ops.removeAvatar(d)),
+      deleteMenu: (key) => edit((d) => ops.deleteMenu(d, key)),
+      moveMenu: (key, delta) => edit((d) => ops.moveMenu(d, key, delta)),
+      addBlock: (scope, type) => edit((d) => ops.addBlock(d, scope, type, ops.newBlockId())),
+      deleteBlock: (id) => edit((d) => ops.deleteBlock(d, id)),
+      moveBlock: (id, delta) => edit((d) => ops.moveBlock(d, id, delta)),
+      setValue: (target, value) => edit((d) => ops.setValue(d, target, value)),
+      addItem: (blockId) => edit((d) => ops.addListItem(d, blockId)),
+      deleteItem: (blockId, index) => edit((d) => ops.deleteListItem(d, blockId, index)),
+      moveItem: (blockId, index, delta) => edit((d) => ops.moveListItem(d, blockId, index, delta)),
+      addInterest: (text) => edit((d) => ops.addInterest(d, locale, text)),
+      removeInterest: (index) => edit((d) => ops.removeInterest(d, locale, index)),
+      setAvatar: ({ mediaId, url }) => edit((d) => ops.setAvatar(d, mediaId, url)),
+      removeAvatar: () => edit((d) => ops.removeAvatar(d)),
     }),
-    [locale, focus],
+    [locale, focus, edit],
   );
 
   function handleSave() {
@@ -167,7 +197,7 @@ export default function ProfileEditor({ initial, context, messages, policy, appr
       const result = await submitProfile(doc, saved.revision, note);
       if (result.revision) setSaved({ doc, revision: result.revision }); // ذخیره‌ی خودکار انجام شده است
       if (result.ok) {
-                setVersions(result.versions);
+        setVersions(result.versions);
         setDrawer(null);
         if (result.status === "pending_approval") {
           setRequest({ versionNo: result.versionNo, status: "pending_approval", note: null, reviewNote: null });
@@ -221,7 +251,15 @@ export default function ProfileEditor({ initial, context, messages, policy, appr
           </p>
         )}
       </div>
+
       {request && <RequestBanner request={request} />}
+
+      {lockedLabels.length > 0 && (
+        <p className="rounded-xl bg-neutral-100 px-4 py-3 text-xs leading-6 text-neutral-600">
+          ویرایش این بخش‌ها برای شما غیرفعال است: <b>{lockedLabels.join("، ")}</b>
+        </p>
+      )}
+
       {!editing && notes.length > 0 && (
         <details open className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
           <summary className="cursor-pointer font-semibold">
@@ -316,7 +354,7 @@ export default function ProfileEditor({ initial, context, messages, policy, appr
                     aria-label={color}
                     aria-pressed={doc.theme.primaryColor === color}
                     onClick={() => {
-                      setDoc((d) => ({ ...d, theme: { ...d.theme, primaryColor: color } }));
+                      edit((d) => ({ ...d, theme: { ...d.theme, primaryColor: color } }));
                       setPaletteOpen(false);
                     }}
                     className={`size-8 rounded-full ring-offset-2 ${
@@ -361,7 +399,7 @@ export default function ProfileEditor({ initial, context, messages, policy, appr
             className={`${dockBtn} bg-secondary-300 font-bold text-zinc-950 shadow-md hover:bg-secondary-200`}
           >
             <Rocket className="size-4" aria-hidden="true" />
-                       {approval.requireApproval ? "ارسال برای تأیید" : "انتشار…"}
+            {approval.requireApproval ? "ارسال برای تأیید" : "انتشار…"}
           </button>
         </div>
       </div>

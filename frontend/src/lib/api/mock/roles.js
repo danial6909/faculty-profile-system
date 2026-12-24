@@ -13,7 +13,7 @@ export function getRoleStore() {
         system: true,
         locked: false,
         scopeTypes: ["SELF"],
-        permissions: ["profile.update.own", "publications.manage.own"],
+                permissions: ["profile.identity.edit", "profile.contact.edit", "profile.content.edit", "publications.manage.own"],
       },
       {
         id: "r-dean",

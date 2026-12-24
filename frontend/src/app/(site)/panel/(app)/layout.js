@@ -10,7 +10,9 @@ export default async function PanelAppLayout({ children }) {
   if (!me) redirect("/login");
 
   // فقط منوهایی که کاربر permission‌شان را دارد (به مرورگر فقط رشته‌ها می‌رود)
-  const items = NAV_ITEMS.filter((item) => !item.requires || can(me, item.requires));
+   const visible = (item) =>
+    (!item.requires || can(me, item.requires)) && (!item.requiresAny || item.requiresAny.some((code) => can(me, code)));
+  const items = NAV_ITEMS.filter(visible);
   const notifications = await listNotifications(me);
   const showMockSwitcher = process.env.NEXT_PUBLIC_USE_MOCKS !== "false";
 

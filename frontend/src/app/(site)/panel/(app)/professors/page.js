@@ -147,11 +147,12 @@ export default async function ProfessorsPage({ searchParams }) {
                           </Link>
                         )}
                         {p.canManage && (
-                          <ToggleActive
-                            slug={p.slug}
-                            name={p.fullName}
-                            active={p.active}
-                          />
+                          <Link
+                            href={`/panel/professors/${p.slug}/access`}
+                            className="text-xs text-primary-700 hover:underline"
+                          >
+                            دسترسی‌ها
+                          </Link>
                         )}
                       </div>
                     </td>
@@ -184,7 +185,7 @@ export default async function ProfessorsPage({ searchParams }) {
           </nav>
         )}
       </Card>
-            {invitations.length > 0 && (
+      {invitations.length > 0 && (
         <Card title="دعوت‌نامه‌ها">
           <InvitationList items={invitations} />
         </Card>

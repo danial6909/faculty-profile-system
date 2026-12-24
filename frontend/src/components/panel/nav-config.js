@@ -2,7 +2,7 @@
 // group = عنوان بخش در ساید‌بار
 export const NAV_ITEMS = [
   { href: "/panel", label: "داشبورد", icon: "dashboard", exact: true, group: "اصلی" },
-  { href: "/panel/profile", label: "ویرایش پروفایل", icon: "profile", requires: "profile.update.own", group: "اصلی" },
+    { href: "/panel/profile", label: "ویرایش پروفایل", icon: "profile", requiresAny: ["profile.identity.edit", "profile.contact.edit", "profile.content.edit"], group: "اصلی" },
   { href: "/panel/publications", label: "مقالات و انتشارات", icon: "publications", requires: "publications.manage.own", group: "اصلی" },
   { href: "/panel/review", label: "بازبینی تغییرات", icon: "review", requires: "profile.approve", group: "مدیریت" },
   { href: "/panel/professors", label: "اساتید", icon: "professors", requires: "professor.view", group: "مدیریت" },
